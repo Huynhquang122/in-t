@@ -1,0 +1,2558 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KeepFlow AI - Ghi chú thông minh & Background Động</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Google Sans"', 'Inter', 'Roboto', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: 'Google Sans', 'Inter', system-ui, -apple-system, sans-serif;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    html.dark body {
+      background-color: #0b0f19;
+      color: #f1f5f9;
+    }
+
+    html:not(.dark) body {
+      background-color: #f4f7fb;
+      color: #1e293b;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.55);
+    }
+
+    /* Dynamic Background Layer */
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    #aurora-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      transition: opacity 0.4s ease;
+    }
+
+    .aurora-orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(95px);
+      will-change: transform;
+      transition: background 0.8s ease, opacity 0.4s ease;
+    }
+
+    html.dark .aurora-orb {
+      opacity: 0.34;
+    }
+
+    html:not(.dark) .aurora-orb {
+      opacity: 0.38;
+    }
+
+    /* Glassmorphism Surfaces */
+    .glass-header {
+      background-color: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+    html:not(.dark) .glass-header {
+      background-color: rgba(255, 255, 255, 0.78);
+    }
+
+    .glass-panel {
+      background-color: rgba(30, 41, 59, 0.86);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+    html:not(.dark) .glass-panel {
+      background-color: rgba(255, 255, 255, 0.92);
+    }
+
+    .glass-card {
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.25s ease;
+    }
+
+    .glass-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.35);
+    }
+    html:not(.dark) .glass-card:hover {
+      box-shadow: 0 12px 24px -8px rgba(15, 23, 42, 0.12);
+    }
+
+    .glass-card .card-actions {
+      opacity: 0;
+      transition: opacity 0.16s ease;
+    }
+    .glass-card:hover .card-actions,
+    .glass-card:focus-within .card-actions {
+      opacity: 1;
+    }
+    @media (hover: none) {
+      .glass-card .card-actions {
+        opacity: 1;
+      }
+    }
+
+    /* Drag and Drop States */
+    .glass-card.dragging {
+      opacity: 0.45;
+      transform: scale(0.97);
+      border: 2px dashed #f59e0b !important;
+    }
+    .glass-card.drag-over {
+      border: 2px solid #f59e0b !important;
+      transform: translateY(-3px);
+    }
+
+    /* Masonry & List Layouts */
+    .masonry-grid {
+      column-count: 4;
+      column-gap: 16px;
+    }
+    @media (max-width: 1280px) {
+      .masonry-grid { column-count: 3; }
+    }
+    @media (max-width: 900px) {
+      .masonry-grid { column-count: 2; }
+    }
+    @media (max-width: 560px) {
+      .masonry-grid { column-count: 1; }
+    }
+    .masonry-item {
+      break-inside: avoid;
+      margin-bottom: 16px;
+      display: inline-block;
+      width: 100%;
+    }
+
+    .list-layout {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .list-layout .masonry-item {
+      max-width: 640px;
+      width: 100%;
+      margin-bottom: 0;
+    }
+
+    /* Sidebar Collapsible Behavior */
+    .sidebar {
+      width: 260px;
+      transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1), transform 0.22s ease;
+    }
+    .sidebar.collapsed {
+      width: 72px;
+    }
+    .sidebar.collapsed .nav-label {
+      opacity: 0;
+      width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .sidebar.collapsed .nav-item {
+      width: 48px;
+      height: 46px;
+      margin-left: 12px;
+      padding-left: 12px;
+      padding-right: 12px;
+      border-radius: 9999px;
+      justify-content: center;
+    }
+
+    @media (max-width: 768px) {
+      .sidebar {
+        position: fixed;
+        top: 64px;
+        bottom: 0;
+        left: 0;
+        z-index: 35;
+        background-color: rgba(15, 23, 42, 0.94);
+        backdrop-filter: blur(20px);
+        border-right: 1px solid rgba(148, 163, 184, 0.15);
+      }
+      html:not(.dark) .sidebar {
+        background-color: rgba(255, 255, 255, 0.96);
+      }
+      .sidebar.collapsed {
+        transform: translateX(-100%);
+        width: 260px;
+      }
+    }
+
+    /* Drawing Canvas */
+    #sketch-canvas {
+      touch-action: none;
+      cursor: crosshair;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-amber-400/30">
+
+  <!-- ==================== 60 FPS DYNAMIC BACKGROUND LAYER ==================== -->
+  <div id="aurora-layer">
+    <div id="aurora-orb-1" class="aurora-orb w-[520px] h-[520px] -top-28 -left-24"></div>
+    <div id="aurora-orb-2" class="aurora-orb w-[480px] h-[480px] top-1/4 -right-24"></div>
+    <div id="aurora-orb-3" class="aurora-orb w-[560px] h-[560px] -bottom-32 left-1/4"></div>
+  </div>
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- ==================== MAIN APP SHELL ==================== -->
+  <div class="relative z-10 flex-1 flex flex-col">
+
+    <!-- Top Glassmorphism Navbar -->
+    <header class="glass-header sticky top-0 z-30 h-16 px-3 sm:px-5 border-b border-slate-200/70 dark:border-slate-700/50 flex items-center justify-between gap-2">
+      <!-- Left: Hamburger & Brand -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" onclick="toggleSidebar()" class="p-2.5 rounded-full hover:bg-slate-200/60 dark:hover:bg-slate-700/50 text-slate-600 dark:text-slate-300 transition cursor-pointer" title="Đóng/Mở thanh điều hướng">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div onclick="setActiveNav('notes')" class="flex items-center gap-2.5 cursor-pointer select-none">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/25">
+            <svg class="w-5 h-5 text-slate-950" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/>
+            </svg>
+          </div>
+          <span class="text-lg sm:text-xl font-bold tracking-tight">
+            KeepFlow <span class="text-amber-400">AI</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Center: Instant Search Input -->
+      <div class="flex-1 max-w-xl mx-2">
+        <div class="relative flex items-center bg-slate-200/70 dark:bg-slate-800/75 focus-within:bg-white dark:focus-within:bg-slate-800 focus-within:ring-2 focus-within:ring-amber-400/50 rounded-xl h-10 px-3 transition-all border border-transparent dark:border-slate-700/60">
+          <svg class="w-4 h-4 text-slate-500 dark:text-slate-400 mr-2.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
+          <input type="text" id="search-input" oninput="handleSearch(this.value)" placeholder="Tìm kiếm ghi chú, công việc, nhãn..." class="w-full bg-transparent text-sm focus:outline-none placeholder-slate-500 dark:placeholder-slate-400" />
+          <button type="button" id="clear-search-btn" onclick="clearSearch()" class="hidden p-1 rounded-full hover:bg-slate-300/60 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 cursor-pointer" title="Xóa tìm kiếm">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Dynamic BG Studio, Layout Toggle, Theme Toggle -->
+      <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <!-- Dynamic Background Customizer Trigger -->
+        <div class="relative">
+          <button type="button" id="bg-studio-btn" onclick="toggleBgStudio(event)" class="px-3 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/30 text-indigo-600 dark:text-indigo-300 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="Tùy chỉnh Background động 60 FPS">
+            <span>✨</span>
+            <span class="hidden sm:inline">Nền động</span>
+          </button>
+
+          <!-- Dynamic Background Popover Panel -->
+          <div id="bg-studio-panel" onclick="event.stopPropagation()" class="glass-panel hidden absolute right-0 mt-2.5 w-80 rounded-2xl shadow-2xl border border-slate-200/80 dark:border-slate-700/70 p-4 z-50">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <span class="text-base">🌌</span>
+                <span class="text-sm font-bold">Studio Nền Động 60 FPS</span>
+              </div>
+              <button type="button" onclick="document.getElementById('bg-studio-panel').classList.add('hidden')" class="p-1 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-700/60 text-slate-400 cursor-pointer" title="Đóng">✕</button>
+            </div>
+            <!-- 6 Animation Modes -->
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Chế độ chuyển động</div>
+            <div class="grid grid-cols-2 gap-1.5 mb-3.5">
+              <button type="button" data-bgmode="starship" onclick="setBgMode('starship')" class="bgmode-btn px-2.5 py-2 rounded-xl text-xs font-medium border text-left transition cursor-pointer">🚀 Phi thuyền AI</button>
+              <button type="button" data-bgmode="oceanliner" onclick="setBgMode('oceanliner')" class="bgmode-btn px-2.5 py-2 rounded-xl text-xs font-medium border text-left transition cursor-pointer">🚢 Tàu đêm & Hải đăng</button>
+              <button type="button" data-bgmode="bullettrain" onclick="setBgMode('bullettrain')" class="bgmode-btn px-2.5 py-2 rounded-xl text-xs font-medium border text-left transition cursor-pointer">🚄 Tàu cao tốc</button>
+              <button type="button" data-bgmode="aurora" onclick="setBgMode('aurora')" class="bgmode-btn px-2.5 py-2 rounded-xl text-xs font-medium border text-left transition cursor-pointer">✨ Cực quang</button>
+              <button type="button" data-bgmode="particles" onclick="setBgMode('particles')" class="bgmode-btn px-2.5 py-2 rounded-xl text-xs font-medium border text-left transition cursor-pointer">🕸️ Mạng hạt AI</button>
+              <button type="button" data-bgmode="grid" onclick="setBgMode('grid')" class="bgmode-btn px-2.5 py-2 rounded-xl text-xs font-medium border text-left transition cursor-pointer">🌐 Lưới Spotlight</button>
+            </div>
+
+            <!-- 4 Color Palettes -->
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Bảng màu</div>
+            <div class="grid grid-cols-2 gap-1.5 mb-3.5">
+              <button type="button" data-bgpal="indigo" onclick="setBgPalette('indigo')" class="bgpal-btn flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer">
+                <span class="w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-indigo-500 to-cyan-400 shrink-0"></span>
+                <span>Tím Xanh AI</span>
+              </button>
+              <button type="button" data-bgpal="emerald" onclick="setBgPalette('emerald')" class="bgpal-btn flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer">
+                <span class="w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-300 shrink-0"></span>
+                <span>Lục Bảo</span>
+              </button>
+              <button type="button" data-bgpal="sunset" onclick="setBgPalette('sunset')" class="bgpal-btn flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer">
+                <span class="w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-rose-500 via-amber-400 to-fuchsia-500 shrink-0"></span>
+                <span>Hoàng Hôn Neon</span>
+              </button>
+              <button type="button" data-bgpal="minimal" onclick="setBgPalette('minimal')" class="bgpal-btn flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer">
+                <span class="w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-slate-500 to-sky-300 shrink-0"></span>
+                <span>Tối Giản Bạc</span>
+              </button>
+            </div>
+
+            <!-- Speed Slider & Warp Boost -->
+            <div class="mb-3">
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-500 dark:text-slate-400">Tốc độ chuyển động</span>
+                <span id="bg-speed-label" class="font-semibold text-amber-400">1.0x</span>
+              </div>
+              <input type="range" id="bg-speed-slider" min="0.5" max="2.0" step="0.1" value="1.0" oninput="setBgSpeed(this.value)" class="w-full accent-amber-400 cursor-pointer" />
+            </div>
+
+            <button type="button" onclick="triggerBgBoost()" class="w-full mb-2.5 py-1.5 px-3 rounded-xl bg-gradient-to-r from-indigo-500/20 to-cyan-500/20 hover:from-indigo-500/30 hover:to-cyan-500/30 border border-indigo-400/40 text-xs font-semibold text-indigo-500 dark:text-cyan-300 flex items-center justify-center gap-1.5 transition cursor-pointer">
+              <span>🚀 Tăng tốc / Gọi sao băng</span>
+            </button>
+
+            <div class="pt-2 border-t border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between">
+              <button type="button" data-bgmode="off" onclick="setBgMode('off')" class="bgmode-btn text-xs text-slate-500 dark:text-slate-400 hover:text-rose-400 px-2 py-1 rounded-lg cursor-pointer">
+                Tắt nền động
+              </button>
+              <span class="text-[10px] text-slate-400">Nhấp vùng trống để Warp</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grid / List Layout Toggle -->
+        <button type="button" id="view-toggle-btn" onclick="toggleLayoutView()" class="p-2.5 rounded-full hover:bg-slate-200/60 dark:hover:bg-slate-700/50 text-slate-600 dark:text-slate-300 transition cursor-pointer" title="Đổi chế độ hiển thị Lưới / Danh sách"></button>
+
+        <!-- Dark / Light Theme Toggle -->
+        <button type="button" id="theme-toggle-btn" onclick="toggleTheme()" class="p-2.5 rounded-full hover:bg-slate-200/60 dark:hover:bg-slate-700/50 text-slate-600 dark:text-slate-300 transition cursor-pointer" title="Chuyển chế độ Sáng / Tối"></button>
+      </div>
+    </header>
+
+    <!-- Body Layout: Sidebar + Main Content -->
+    <div class="flex flex-1 relative">
+      <!-- Left Sidebar -->
+      <aside id="sidebar" class="sidebar shrink-0 pt-3 select-none">
+        <nav class="flex flex-col gap-1 pr-3">
+          <button type="button" data-nav="notes" onclick="setActiveNav('notes')" class="nav-item flex items-center gap-4 pl-6 pr-4 h-11 rounded-r-full text-sm font-medium transition cursor-pointer">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 21h6m-3-18a6 6 0 00-4 10.47V17a1 1 0 001 1h6a1 1 0 001-1v-3.53A6 6 0 0012 3z"/></svg>
+            <span class="nav-label">Ghi chú</span>
+          </button>
+
+          <button type="button" data-nav="reminders" onclick="setActiveNav('reminders')" class="nav-item flex items-center gap-4 pl-6 pr-4 h-11 rounded-r-full text-sm font-medium transition cursor-pointer">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+            <span class="nav-label">Lời nhắc</span>
+          </button>
+
+          <button type="button" data-nav="priority" onclick="setActiveNav('priority')" class="nav-item flex items-center gap-4 pl-6 pr-4 h-11 rounded-r-full text-sm font-medium transition cursor-pointer">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"/></svg>
+            <span class="nav-label">Ưu tiên cao</span>
+          </button>
+
+          <!-- Dynamic Labels Section -->
+          <div id="sidebar-labels-list" class="flex flex-col gap-1 my-1"></div>
+
+          <button type="button" onclick="openLabelManagerModal()" class="nav-item flex items-center gap-4 pl-6 pr-4 h-11 rounded-r-full text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 transition cursor-pointer">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+            <span class="nav-label">Chỉnh sửa nhãn</span>
+          </button>
+
+          <button type="button" data-nav="archive" onclick="setActiveNav('archive')" class="nav-item flex items-center gap-4 pl-6 pr-4 h-11 rounded-r-full text-sm font-medium transition cursor-pointer">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
+            <span class="nav-label">Lưu trữ</span>
+          </button>
+
+          <button type="button" data-nav="trash" onclick="setActiveNav('trash')" class="nav-item flex items-center gap-4 pl-6 pr-4 h-11 rounded-r-full text-sm font-medium transition cursor-pointer">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            <span class="nav-label">Thùng rác</span>
+          </button>
+        </nav>
+      </aside>
+
+      <!-- Main Workspace -->
+      <main class="flex-1 px-4 sm:px-8 py-6 max-w-[1440px] mx-auto w-full">
+
+        <!-- Trash Info Banner -->
+        <div id="trash-banner" class="hidden max-w-2xl mx-auto mb-6 p-3.5 rounded-2xl glass-panel border border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between text-sm">
+          <span class="italic text-slate-500 dark:text-slate-400">Các ghi chú trong Thùng rác có thể khôi phục hoặc xóa vĩnh viễn.</span>
+          <button type="button" onclick="emptyTrash()" class="text-amber-500 hover:text-amber-400 font-semibold px-3 py-1 rounded-lg cursor-pointer shrink-0">Dọn sạch thùng rác</button>
+        </div>
+
+        <!-- ==================== NOTE CREATOR CARD ==================== -->
+        <div id="note-creator-wrapper" class="max-w-[620px] mx-auto mb-8">
+          <!-- Collapsed Input Bar -->
+          <div id="creator-collapsed" onclick="expandCreator('text')" class="glass-card flex items-center justify-between px-4 py-3 rounded-2xl bg-white/80 dark:bg-slate-800/65 border border-slate-200/80 dark:border-slate-700/60 shadow-lg cursor-text">
+            <span class="text-sm font-medium text-slate-500 dark:text-slate-400">Tạo ghi chú nhanh...</span>
+            <div class="flex items-center gap-1" onclick="event.stopPropagation()">
+              <button type="button" onclick="expandCreator('checklist')" class="p-2 rounded-xl hover:bg-slate-200/70 dark:hover:bg-slate-700/60 text-slate-600 dark:text-slate-300 cursor-pointer" title="Danh sách kiểm tra (Checklist)">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+              </button>
+              <button type="button" onclick="expandCreator('drawing')" class="p-2 rounded-xl hover:bg-slate-200/70 dark:hover:bg-slate-700/60 text-slate-600 dark:text-slate-300 cursor-pointer" title="Ghi chú có bản vẽ phác thảo">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Expanded Creator Card -->
+          <div id="creator-expanded" class="hidden glass-card rounded-2xl border shadow-2xl overflow-hidden">
+            <!-- Saved Sketch Preview inside Creator -->
+            <div id="creator-sketch-preview" class="hidden relative bg-white border-b border-slate-200/40">
+              <img id="creator-sketch-img" src="" alt="Bản vẽ" class="w-full max-h-52 object-contain block" />
+              <div class="absolute bottom-2 right-2 flex gap-1.5">
+                <button type="button" onclick="toggleCreatorSketchPad(true)" class="px-2.5 py-1 rounded-lg bg-slate-900/80 text-white text-xs font-medium cursor-pointer">Sửa nét vẽ</button>
+                <button type="button" onclick="removeCreatorSketch()" class="px-2.5 py-1 rounded-lg bg-rose-600/90 text-white text-xs font-medium cursor-pointer">Xóa</button>
+              </div>
+            </div>
+
+            <!-- Embedded Drawing Pad -->
+            <div id="creator-sketch-pad" class="hidden bg-white text-slate-800 border-b border-slate-200 p-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div class="flex items-center gap-1.5" id="sketch-color-buttons"></div>
+                <div class="flex items-center gap-2">
+                  <label class="text-[11px] font-medium text-slate-500 flex items-center gap-1">
+                    Cỡ nét:
+                    <input type="range" id="sketch-brush-size" min="2" max="18" value="4" class="w-16 accent-amber-500 cursor-pointer" />
+                  </label>
+                  <button type="button" id="sketch-eraser-btn" onclick="toggleSketchEraser()" class="px-2 py-1 rounded-lg text-xs font-medium border border-slate-300 hover:bg-slate-100 cursor-pointer">🧼 Tẩy</button>
+                  <button type="button" onclick="clearSketchPad()" class="px-2 py-1 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 cursor-pointer">Xóa hết</button>
+                  <button type="button" onclick="saveSketchPadToCreator()" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-400 text-slate-950 hover:bg-amber-300 cursor-pointer">Xong</button>
+                </div>
+              </div>
+              <canvas id="sketch-canvas" width="580" height="240" class="w-full h-56 rounded-xl border border-slate-200 bg-white block"></canvas>
+            </div>
+
+            <!-- Title & Pin -->
+            <div class="flex items-center px-4 pt-3.5 pb-1 gap-2">
+              <input type="text" id="creator-title" placeholder="Tiêu đề" class="w-full bg-transparent font-semibold text-base focus:outline-none placeholder-slate-400" />
+              <button type="button" id="creator-pin-btn" onclick="toggleCreatorPin()" class="p-2 rounded-full hover:bg-black/10 dark:hover:bg-white/10 text-slate-500 dark:text-slate-300 cursor-pointer" title="Ghim ghi chú">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3H8v2h1v5l-2 2v2h4v7l1 1 1-1v-7h4v-2l-2-2V5h1V3z"/></svg>
+              </button>
+            </div>
+
+            <!-- Text Mode -->
+            <div id="creator-text-area" class="px-4 py-2">
+              <textarea id="creator-content" rows="3" placeholder="Nội dung ghi chú..." oninput="autoResize(this)" class="w-full bg-transparent text-sm resize-none focus:outline-none placeholder-slate-400 leading-relaxed"></textarea>
+            </div>
+
+            <!-- Checklist Mode -->
+            <div id="creator-checklist-area" class="hidden px-4 py-2 space-y-1.5">
+              <div id="creator-tasks-list" class="space-y-1.5"></div>
+              <div class="flex items-center gap-2 pt-1.5 border-t border-slate-400/20">
+                <span class="text-slate-400 text-lg leading-none">+</span>
+                <input type="text" id="creator-new-task" onkeydown="handleCreatorTaskEnter(event)" placeholder="Thêm mục công việc (Enter)..." class="w-full bg-transparent text-sm focus:outline-none placeholder-slate-400" />
+              </div>
+            </div>
+
+            <!-- Metadata Chips (Labels, Priority, Reminder) -->
+            <div id="creator-meta-chips" class="px-4 pb-2 flex flex-wrap gap-1.5 empty:hidden"></div>
+
+            <!-- Creator Controls Row -->
+            <div class="px-4 py-2 border-t border-slate-400/15 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <!-- Color Swatches -->
+              <div class="flex items-center gap-1.5" id="creator-color-swatches"></div>
+
+              <!-- Labels, Priority, Reminder -->
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <select id="creator-priority-select" onchange="creatorDraft.priority = this.value; renderCreatorUI();" class="px-2 py-1 rounded-lg bg-black/5 dark:bg-white/10 text-xs font-medium focus:outline-none cursor-pointer" title="Mức độ ưu tiên">
+                  <option value="normal">Ưu tiên: Thường</option>
+                  <option value="medium">🟡 Trung bình</option>
+                  <option value="high">🔴 Cao</option>
+                </select>
+
+                <input type="datetime-local" id="creator-reminder-input" onchange="creatorDraft.reminder = this.value || null; renderCreatorUI();" class="px-2 py-1 rounded-lg bg-black/5 dark:bg-white/10 text-xs focus:outline-none cursor-pointer" title="Đặt lời nhắc" />
+              </div>
+            </div>
+
+            <!-- Labels Quick Toggle Bar -->
+            <div id="creator-labels-bar" class="px-4 py-1.5 flex items-center gap-1.5 flex-wrap border-t border-slate-400/10"></div>
+
+            <!-- Footer Buttons -->
+            <div class="flex items-center justify-between px-3 py-2 bg-black/5 dark:bg-white/5">
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="toggleCreatorMode()" class="p-2 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 cursor-pointer" title="Chuyển đổi Văn bản / Checklist">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                </button>
+                <button type="button" onclick="toggleCreatorSketchPad()" class="p-2 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 cursor-pointer" title="Mở bảng vẽ phác thảo">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                </button>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="cancelCreator()" class="px-3 py-1.5 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 text-xs font-medium cursor-pointer">Hủy</button>
+                <button type="button" onclick="saveNewNote()" class="px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-xs shadow-sm cursor-pointer">Lưu ghi chú</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== NOTES SECTIONS (ĐÃ GHIM & KHÁC) ==================== -->
+        <div id="notes-workspace">
+          <!-- Pinned Notes -->
+          <div id="pinned-section" class="hidden mb-8">
+            <div class="text-[11px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-3 px-1">ĐÃ GHIM</div>
+            <div id="pinned-grid" class="masonry-grid"></div>
+          </div>
+
+          <!-- Other / Main Notes -->
+          <div id="others-section">
+            <div id="others-label" class="hidden text-[11px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-3 px-1">KHÁC</div>
+            <div id="others-grid" class="masonry-grid"></div>
+          </div>
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="hidden flex flex-col items-center justify-center py-20 text-center">
+          <div class="w-16 h-16 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 flex items-center justify-center mb-4">
+            <svg class="w-8 h-8 text-slate-400" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/>
+            </svg>
+          </div>
+          <p id="empty-state-text" class="text-base font-medium text-slate-500 dark:text-slate-400">Chưa có ghi chú nào ở mục này</p>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== FULL EDIT NOTE MODAL ==================== -->
+  <div id="edit-modal" onclick="closeEditModal(event)" class="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+    <div id="edit-modal-card" onclick="event.stopPropagation()" class="glass-panel w-full max-w-[600px] max-h-[90vh] flex flex-col rounded-2xl border border-slate-200/80 dark:border-slate-700/70 shadow-2xl overflow-hidden">
+      <div class="overflow-y-auto flex-1">
+        <!-- Sketch Image in Edit Modal -->
+        <div id="edit-sketch-box" class="hidden bg-white border-b border-slate-200/40 relative">
+          <img id="edit-sketch-img" src="" alt="Bản vẽ" class="w-full max-h-56 object-contain block" />
+          <button type="button" onclick="removeEditSketch()" class="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-rose-600/90 text-white text-xs font-medium cursor-pointer">Xóa bản vẽ</button>
+        </div>
+
+        <!-- Title + Pin -->
+        <div class="flex items-center px-5 pt-4 pb-1 gap-2">
+          <input type="text" id="edit-title" placeholder="Tiêu đề" class="w-full bg-transparent font-bold text-lg focus:outline-none placeholder-slate-400" />
+          <button type="button" id="edit-pin-btn" onclick="toggleEditPin()" class="p-2 rounded-full hover:bg-black/10 dark:hover:bg-white/10 text-slate-500 dark:text-slate-300 cursor-pointer" title="Ghim ghi chú"></button>
+        </div>
+
+        <!-- Text Content -->
+        <div id="edit-text-area" class="px-5 py-2">
+          <textarea id="edit-content" rows="5" placeholder="Nội dung ghi chú..." oninput="autoResize(this)" class="w-full bg-transparent text-sm resize-none focus:outline-none placeholder-slate-400 leading-relaxed"></textarea>
+        </div>
+
+        <!-- Checklist Content -->
+        <div id="edit-checklist-area" class="hidden px-5 py-2 space-y-2">
+          <div id="edit-tasks-list" class="space-y-1.5"></div>
+          <div class="flex items-center gap-2 pt-1.5 border-t border-slate-400/20">
+            <span class="text-slate-400 text-lg leading-none">+</span>
+            <input type="text" id="edit-new-task" onkeydown="handleEditTaskEnter(event)" placeholder="Thêm mục công việc (Enter)..." class="w-full bg-transparent text-sm focus:outline-none placeholder-slate-400" />
+          </div>
+        </div>
+
+        <!-- Edit Colors, Priority & Reminder -->
+        <div class="px-5 py-2.5 border-t border-slate-400/15 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-1.5" id="edit-color-swatches"></div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <select id="edit-priority-select" onchange="editDraft.priority = this.value; renderEditModal();" class="px-2 py-1 rounded-lg bg-black/5 dark:bg-white/10 text-xs font-medium focus:outline-none cursor-pointer">
+              <option value="normal">Ưu tiên: Thường</option>
+              <option value="medium">🟡 Trung bình</option>
+              <option value="high">🔴 Cao</option>
+            </select>
+            <input type="datetime-local" id="edit-reminder-input" onchange="editDraft.reminder = this.value || null; renderEditModal();" class="px-2 py-1 rounded-lg bg-black/5 dark:bg-white/10 text-xs focus:outline-none cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Edit Labels Bar -->
+        <div id="edit-labels-bar" class="px-5 py-2 flex items-center gap-1.5 flex-wrap border-t border-slate-400/10"></div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="flex items-center justify-between px-4 py-2.5 border-t border-slate-400/15 bg-black/5 dark:bg-white/5">
+        <button type="button" onclick="toggleEditMode()" class="px-3 py-1.5 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 text-xs font-medium cursor-pointer">
+          Đổi Văn bản / Checklist
+        </button>
+        <button type="button" onclick="saveAndCloseEditModal()" class="px-5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-xs cursor-pointer">
+          Hoàn tất
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LABEL MANAGER MODAL ==================== -->
+  <div id="label-modal" onclick="closeLabelManagerModal(event)" class="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+    <div onclick="event.stopPropagation()" class="glass-panel w-full max-w-sm rounded-2xl border border-slate-200/80 dark:border-slate-700/70 shadow-2xl p-5">
+      <h3 class="text-base font-bold mb-3">Chỉnh sửa nhãn</h3>
+      <div class="flex items-center gap-2 mb-4">
+        <input type="text" id="new-label-input" onkeydown="if(event.key==='Enter'){event.preventDefault(); addNewLabel();}" placeholder="Tạo nhãn mới..." class="flex-1 px-3 py-2 text-sm rounded-xl bg-black/5 dark:bg-white/10 border border-slate-300/40 dark:border-slate-600/50 focus:outline-none focus:border-amber-400" />
+        <button type="button" onclick="addNewLabel()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-xs cursor-pointer">Thêm</button>
+      </div>
+      <div id="label-manager-list" class="space-y-1.5 max-h-60 overflow-y-auto mb-4"></div>
+      <div class="flex justify-end">
+        <button type="button" onclick="closeLabelManagerModal()" class="px-4 py-1.5 rounded-xl bg-slate-200/70 dark:bg-slate-700/70 text-xs font-semibold cursor-pointer">Xong</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST CONTAINER ==================== -->
+  <div id="toast-container" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- ==================== CLEAN APPLICATION JAVASCRIPT ==================== -->
+  <script>
+    /* Storage Keys */
+    const KEY_NOTES = 'keepflow_ai_notes_v2';
+    const KEY_LABELS = 'keepflow_ai_labels_v2';
+    const KEY_BG = 'keepflow_ai_bg_v2';
+    const KEY_THEME = 'keepflow_ai_theme_v2';
+    const KEY_VIEW = 'keepflow_ai_view_v2';
+
+    /* 8 Translucent Note Card Colors */
+    const CARD_COLORS = [
+      { id: 'default', name: 'Kính mặc định', darkBg: 'rgba(30, 41, 59, 0.58)', darkBorder: 'rgba(148, 163, 184, 0.22)', lightBg: 'rgba(255, 255, 255, 0.80)', lightBorder: 'rgba(203, 213, 225, 0.85)', dot: '#64748b' },
+      { id: 'amber',   name: 'Hổ phách',      darkBg: 'rgba(120, 53, 15, 0.45)',  darkBorder: 'rgba(251, 191, 36, 0.35)',  lightBg: 'rgba(254, 243, 199, 0.88)', lightBorder: 'rgba(252, 211, 77, 0.8)',  dot: '#f59e0b' },
+      { id: 'emerald', name: 'Ngọc lục bảo',  darkBg: 'rgba(6, 78, 59, 0.45)',    darkBorder: 'rgba(52, 211, 153, 0.35)',  lightBg: 'rgba(209, 250, 229, 0.88)', lightBorder: 'rgba(110, 231, 183, 0.8)', dot: '#10b981' },
+      { id: 'sky',     name: 'Xanh thiên thanh', darkBg: 'rgba(12, 74, 110, 0.48)', darkBorder: 'rgba(56, 189, 248, 0.35)',  lightBg: 'rgba(224, 242, 254, 0.88)', lightBorder: 'rgba(125, 211, 252, 0.8)', dot: '#0ea5e9' },
+      { id: 'indigo',  name: 'Chàm AI',       darkBg: 'rgba(49, 46, 129, 0.48)',  darkBorder: 'rgba(129, 140, 248, 0.35)', lightBg: 'rgba(224, 231, 255, 0.88)', lightBorder: 'rgba(165, 180, 252, 0.8)', dot: '#6366f1' },
+      { id: 'purple',  name: 'Tím oải hương', darkBg: 'rgba(88, 28, 135, 0.45)',  darkBorder: 'rgba(192, 132, 252, 0.35)', lightBg: 'rgba(243, 232, 255, 0.88)', lightBorder: 'rgba(216, 180, 254, 0.8)', dot: '#a855f7' },
+      { id: 'rose',    name: 'Hồng san hô',   darkBg: 'rgba(136, 19, 55, 0.45)',  darkBorder: 'rgba(251, 113, 133, 0.35)', lightBg: 'rgba(255, 228, 230, 0.88)', lightBorder: 'rgba(253, 164, 175, 0.8)', dot: '#f43f5e' },
+      { id: 'teal',    name: 'Xanh ngọc bích',darkBg: 'rgba(19, 78, 74, 0.48)',   darkBorder: 'rgba(45, 212, 191, 0.35)',  lightBg: 'rgba(204, 251, 241, 0.88)', lightBorder: 'rgba(94, 234, 212, 0.8)',  dot: '#14b8a6' }
+    ];
+
+    /* 4 Dynamic Background Color Palettes */
+    const BG_PALETTES = {
+      indigo:  { c1: '#6366f1', c2: '#06b6d4', c3: '#8b5cf6', rgb1: '99, 102, 241',  rgb2: '6, 182, 212' },
+      emerald: { c1: '#10b981', c2: '#14b8a6', c3: '#0ea5e9', rgb1: '16, 185, 129',  rgb2: '20, 184, 166' },
+      sunset:  { c1: '#f43f5e', c2: '#f59e0b', c3: '#d946ef', rgb1: '244, 63, 94',   rgb2: '245, 158, 11' },
+      minimal: { c1: '#64748b', c2: '#38bdf8', c3: '#94a3b8', rgb1: '100, 116, 139', rgb2: '56, 189, 248' }
+    };
+
+    const SKETCH_COLORS = ['#1e293b', '#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6'];
+
+    /* Global Application State */
+    let notes = [];
+    let labels = ['Công việc', 'Học tập', 'Ý tưởng', 'Cá nhân'];
+    let activeNav = 'notes';
+    let searchQuery = '';
+    let isDarkMode = true;
+    let isListView = false;
+    let draggedNoteId = null;
+
+    /* Dynamic Background Engine State */
+    let bgConfig = { mode: 'starship', palette: 'indigo', speed: 1.0 };
+    let bgAnimFrame = null;
+    let bgBoostEnergy = 0;
+    let mousePos = { x: window.innerWidth / 2, y: window.innerHeight / 2, sx: window.innerWidth / 2, sy: window.innerHeight / 2 };
+    let particles = [];
+    let gridBeams = [];
+    let spaceStars = [];
+    let shootingStars = [];
+    let exhaustParticles = [];
+    let shipEntity = { x: -220, y: 210, scale: 1, phase: 0 };
+    let linerEntity = { x: -320, phase: 0, smoke: [] };
+    let trainEntity = { x: -460, timer: 0 };
+    let skylineBuildings = [];
+    let sketchEraser = false;
+    let isSketching = false;
+    let lastSketchPt = null;
+    let sketchColor = '#1e293b';
+    let creatorDraft = makeBlankDraft();
+    let editingNoteId = null;
+    let editDraft = null;
+
+    function makeBlankDraft() {
+      return {
+        title: '',
+        content: '',
+        isChecklist: false,
+        tasks: [],
+        color: 'default',
+        labels: activeNav && activeNav.startsWith('label:') ? [activeNav.slice(6)] : [],
+        priority: 'normal',
+        reminder: null,
+        pinned: false,
+        sketch: null
+      };
+    }
+
+    function saveNotes() {
+      try {
+        localStorage.setItem(KEY_NOTES, JSON.stringify(notes));
+      } catch (e) {
+        showToast('Bộ nhớ trình duyệt đã đầy, không thể lưu thêm.');
+      }
+    }
+
+    function saveLabels() {
+      try {
+        localStorage.setItem(KEY_LABELS, JSON.stringify(labels));
+      } catch (e) {}
+    }
+
+    function triggerBgBoost() {
+      if (bgConfig.mode === 'off') return;
+      bgBoostEnergy = 1.0;
+      spawnShootingStar(true);
+      if (bgConfig.mode === 'bullettrain' && trainEntity.x > window.innerWidth + 150) {
+        trainEntity.x = -460;
+      }
+    }
+
+    function persistBgConfig() {
+      try {
+        localStorage.setItem(KEY_BG, JSON.stringify(bgConfig));
+      } catch (e) {}
+    }
+
+    function updateBgStudioControls() {
+      document.querySelectorAll('.bgmode-btn').forEach(btn => {
+        const active = btn.dataset.bgmode === bgConfig.mode;
+        if (btn.dataset.bgmode === 'off') {
+          btn.className = active
+            ? 'bgmode-btn text-xs font-semibold text-rose-400 px-2 py-1 rounded-lg bg-rose-500/15 cursor-pointer'
+            : 'bgmode-btn text-xs text-slate-500 dark:text-slate-400 hover:text-rose-400 px-2 py-1 rounded-lg cursor-pointer';
+        } else {
+          btn.className = active
+            ? 'bgmode-btn px-2.5 py-2 rounded-xl text-xs font-semibold border border-amber-400 bg-amber-400/20 text-amber-600 dark:text-amber-300 text-left transition cursor-pointer'
+            : 'bgmode-btn px-2.5 py-2 rounded-xl text-xs font-medium border border-slate-300/60 dark:border-slate-700/70 hover:bg-black/5 dark:hover:bg-white/5 text-left transition cursor-pointer';
+        }
+      });
+
+      document.querySelectorAll('.bgpal-btn').forEach(btn => {
+        const active = btn.dataset.bgpal === bgConfig.palette;
+        btn.className = active
+          ? 'bgpal-btn flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-amber-400 bg-amber-400/20 text-amber-600 dark:text-amber-300 transition cursor-pointer'
+          : 'bgpal-btn flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-medium border border-slate-300/60 dark:border-slate-700/70 hover:bg-black/5 dark:hover:bg-white/5 transition cursor-pointer';
+      });
+    }
+
+    function resizeBgCanvas() {
+      const canvas = document.getElementById('bg-canvas');
+      if (!canvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function applyAuroraColors() {
+      const pal = BG_PALETTES[bgConfig.palette] || BG_PALETTES.indigo;
+      const orb1 = document.getElementById('aurora-orb-1');
+      const orb2 = document.getElementById('aurora-orb-2');
+      const orb3 = document.getElementById('aurora-orb-3');
+      if (orb1) orb1.style.background = `radial-gradient(circle, ${pal.c1}, transparent 70%)`;
+      if (orb2) orb2.style.background = `radial-gradient(circle, ${pal.c2}, transparent 70%)`;
+      if (orb3) orb3.style.background = `radial-gradient(circle, ${pal.c3}, transparent 70%)`;
+    }
+
+    function runAuroraAnimation() {
+      const orb1 = document.getElementById('aurora-orb-1');
+      const orb2 = document.getElementById('aurora-orb-2');
+      const orb3 = document.getElementById('aurora-orb-3');
+      let t = 0;
+
+      function step() {
+        t += 0.012 * bgConfig.speed * (1 + bgBoostEnergy * 2.5);
+        bgBoostEnergy = Math.max(0, bgBoostEnergy - 0.015);
+        if (orb1) orb1.style.transform = `translate3d(${Math.sin(t) * 65}px, ${Math.cos(t * 0.8) * 45}px, 0) scale(${1 + Math.sin(t * 0.5) * 0.08})`;
+        if (orb2) orb2.style.transform = `translate3d(${Math.cos(t * 0.9) * -60}px, ${Math.sin(t * 0.7) * 55}px, 0) scale(${1 + Math.cos(t * 0.6) * 0.08})`;
+        if (orb3) orb3.style.transform = `translate3d(${Math.sin(t * 0.7) * 55}px, ${Math.cos(t) * -50}px, 0)`;
+        bgAnimFrame = requestAnimationFrame(step);
+      }
+      bgAnimFrame = requestAnimationFrame(step);
+    }
+
+    function startBgLoop() {
+      if (bgAnimFrame) {
+        cancelAnimationFrame(bgAnimFrame);
+        bgAnimFrame = null;
+      }
+
+      updateBgStudioControls();
+      applyAuroraColors();
+
+      const auroraLayer = document.getElementById('aurora-layer');
+      const canvas = document.getElementById('bg-canvas');
+
+      if (bgConfig.mode === 'off') {
+        auroraLayer.classList.add('hidden');
+        canvas.classList.add('hidden');
+        return;
+      }
+
+      if (bgConfig.mode === 'aurora') {
+        auroraLayer.classList.remove('hidden');
+        canvas.classList.add('hidden');
+        runAuroraAnimation();
+        return;
+      }
+
+      auroraLayer.classList.add('hidden');
+      canvas.classList.remove('hidden');
+      resizeBgCanvas();
+
+      if (bgConfig.mode === 'starship') {
+        seedCosmicScene();
+        runStarshipAnimation();
+      } else if (bgConfig.mode === 'oceanliner') {
+        seedCosmicScene();
+        linerEntity = { x: -300, phase: 0, smoke: [] };
+        runOceanLinerAnimation();
+      } else if (bgConfig.mode === 'bullettrain') {
+        seedBulletTrainScene();
+        runBulletTrainAnimation();
+      } else if (bgConfig.mode === 'particles') {
+        seedParticles();
+        runParticlesAnimation();
+      } else if (bgConfig.mode === 'grid') {
+        seedGridBeams();
+        runGridAnimation();
+      }
+    }
+
+    function seedCosmicScene() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      spaceStars = Array.from({ length: 110 }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: Math.random() * 1.6 + 0.4,
+        layer: Math.floor(Math.random() * 3) + 1,
+        twinkle: Math.random() * Math.PI * 2
+      }));
+      shootingStars = [];
+      exhaustParticles = [];
+      shipEntity = {
+        x: w * 0.15,
+        y: Math.max(140, h * 0.24),
+        scale: w < 640 ? 0.72 : 1.0,
+        phase: 0
+      };
+    }
+
+    function spawnShootingStar(force = false) {
+      if (!force && shootingStars.length >= 3) return;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      shootingStars.push({
+        x: Math.random() * w * 0.85 + w * 0.1,
+        y: Math.random() * h * 0.35,
+        vx: -(9 + Math.random() * 6),
+        vy: 5 + Math.random() * 4,
+        len: 90 + Math.random() * 70,
+        life: 1.0
+      });
+    }
+
+    function runStarshipAnimation() {
+      const canvas = document.getElementById('bg-canvas');
+      const ctx = canvas.getContext('2d');
+
+      function step() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const pal = BG_PALETTES[bgConfig.palette] || BG_PALETTES.indigo;
+        const boostMult = 1 + bgBoostEnergy * 3.4;
+        const spd = bgConfig.speed * boostMult;
+        bgBoostEnergy = Math.max(0, bgBoostEnergy - 0.014);
+
+        mousePos.sx += (mousePos.x - mousePos.sx) * 0.06;
+        mousePos.sy += (mousePos.y - mousePos.sy) * 0.06;
+        const px = (mousePos.sx / w - 0.5) * 35;
+        const py = (mousePos.sy / h - 0.5) * 25;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // 1. Subtle Cosmic Aurora Wash
+        const nebula = ctx.createRadialGradient(w * 0.72 + px, h * 0.22 + py, 20, w * 0.72 + px, h * 0.22 + py, w * 0.55);
+        nebula.addColorStop(0, `rgba(${pal.rgb1}, ${isDarkMode ? 0.22 : 0.14})`);
+        nebula.addColorStop(0.55, `rgba(${pal.rgb2}, ${isDarkMode ? 0.10 : 0.06})`);
+        nebula.addColorStop(1, 'transparent');
+        ctx.fillStyle = nebula;
+        ctx.fillRect(0, 0, w, h);
+
+        // 2. Glowing Ringed Planet in Upper Right
+        const planetX = w * 0.84 + px * 0.45;
+        const planetY = h * 0.19 + py * 0.45;
+        const planetR = w < 640 ? 28 : 42;
+        ctx.save();
+        const pGrad = ctx.createRadialGradient(planetX - planetR * 0.3, planetY - planetR * 0.3, 4, planetX, planetY, planetR);
+        pGrad.addColorStop(0, `rgba(${pal.rgb2}, ${isDarkMode ? 0.55 : 0.35})`);
+        pGrad.addColorStop(1, `rgba(${pal.rgb1}, ${isDarkMode ? 0.12 : 0.08})`);
+        ctx.beginPath();
+        ctx.arc(planetX, planetY, planetR, 0, Math.PI * 2);
+        ctx.fillStyle = pGrad;
+        ctx.fill();
+
+        ctx.translate(planetX, planetY);
+        ctx.rotate(-0.32);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, planetR * 2.15, planetR * 0.45, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(${pal.rgb2}, ${isDarkMode ? 0.38 : 0.25})`;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.restore();
+
+        // 3. Multi-layer Parallax Twinkling Stars
+        spaceStars.forEach(st => {
+          st.x -= 0.18 * st.layer * spd;
+          if (st.x < 0) st.x = w;
+          st.twinkle += 0.035 * bgConfig.speed;
+          const alpha = (0.35 + Math.sin(st.twinkle) * 0.35) * (isDarkMode ? 1 : 0.55);
+          ctx.beginPath();
+          ctx.arc(st.x + px * 0.2 * st.layer, st.y + py * 0.2 * st.layer, st.r, 0, Math.PI * 2);
+          ctx.fillStyle = isDarkMode ? `rgba(241, 245, 249, ${alpha})` : `rgba(71, 85, 105, ${alpha})`;
+          ctx.fill();
+        });
+
+        // 4. Periodic Diagonal Shooting Stars
+        if (Math.random() < 0.012 * bgConfig.speed) spawnShootingStar(false);
+        for (let i = shootingStars.length - 1; i >= 0; i--) {
+          const ss = shootingStars[i];
+          ss.x += ss.vx * bgConfig.speed;
+          ss.y += ss.vy * bgConfig.speed;
+          ss.life -= 0.016 * bgConfig.speed;
+          if (ss.life <= 0) {
+            shootingStars.splice(i, 1);
+            continue;
+          }
+          const tailX = ss.x - ss.vx * (ss.len / 12);
+          const tailY = ss.y - ss.vy * (ss.len / 12);
+          const sg = ctx.createLinearGradient(ss.x, ss.y, tailX, tailY);
+          sg.addColorStop(0, `rgba(255, 255, 255, ${ss.life})`);
+          sg.addColorStop(0.4, `rgba(${pal.rgb2}, ${ss.life * 0.7})`);
+          sg.addColorStop(1, 'transparent');
+          ctx.strokeStyle = sg;
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(ss.x, ss.y);
+          ctx.lineTo(tailX, tailY);
+          ctx.stroke();
+        }
+
+        // 5. Cyber Starship Cruising Across the Screen
+        shipEntity.phase += 0.035 * bgConfig.speed;
+        shipEntity.x += 1.65 * spd;
+        if (shipEntity.x > w + 260) {
+          shipEntity.x = -240;
+          shipEntity.y = Math.max(120, Math.min(h * 0.68, h * (0.18 + Math.random() * 0.45)));
+          shipEntity.scale = (w < 640 ? 0.68 : 0.85) + Math.random() * 0.3;
+        }
+        const shipY = shipEntity.y + Math.sin(shipEntity.phase) * 14 + py * 0.6;
+        const sc = shipEntity.scale;
+
+        // Spawn Ion Thruster Trail Particles
+        for (let k = 0; k < 2; k++) {
+          exhaustParticles.push({
+            x: shipEntity.x - 58 * sc,
+            y: shipY + (Math.random() - 0.5) * 8 * sc,
+            vx: -(2.5 + Math.random() * 2.5) * boostMult,
+            vy: (Math.random() - 0.5) * 0.6,
+            r: (2 + Math.random() * 2.5) * sc,
+            life: 1.0
+          });
+        }
+        for (let i = exhaustParticles.length - 1; i >= 0; i--) {
+          const ep = exhaustParticles[i];
+          ep.x += ep.vx;
+          ep.y += ep.vy;
+          ep.life -= 0.032;
+          if (ep.life <= 0) {
+            exhaustParticles.splice(i, 1);
+            continue;
+          }
+          ctx.beginPath();
+          ctx.arc(ep.x, ep.y, ep.r * ep.life, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${pal.rgb2}, ${ep.life * 0.65})`;
+          ctx.fill();
+        }
+
+        // Draw Detailed Cyberpunk Starship
+        ctx.save();
+        ctx.translate(shipEntity.x, shipY);
+        ctx.scale(sc, sc);
+
+        // Plasma Thruster Cone Flame
+        const flameLen = (55 + Math.sin(shipEntity.phase * 5) * 14) * (1 + bgBoostEnergy * 1.4);
+        const flameGrad = ctx.createLinearGradient(-56, 0, -56 - flameLen, 0);
+        flameGrad.addColorStop(0, '#ffffff');
+        flameGrad.addColorStop(0.3, `rgba(${pal.rgb2}, 0.95)`);
+        flameGrad.addColorStop(0.75, `rgba(${pal.rgb1}, 0.5)`);
+        flameGrad.addColorStop(1, 'transparent');
+        ctx.fillStyle = flameGrad;
+        ctx.beginPath();
+        ctx.moveTo(-54, -7);
+        ctx.lineTo(-56 - flameLen, 0);
+        ctx.lineTo(-54, 7);
+        ctx.closePath();
+        ctx.fill();
+
+        // Swept Back Upper & Lower Wings
+        ctx.fillStyle = isDarkMode ? '#1e293b' : '#334155';
+        ctx.strokeStyle = `rgba(${pal.rgb2}, 0.85)`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-12, -8);
+        ctx.lineTo(-48, -32);
+        ctx.lineTo(-34, -8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(-12, 8);
+        ctx.lineTo(-48, 32);
+        ctx.lineTo(-34, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Sleek Main Hull Body
+        const hullGrad = ctx.createLinearGradient(-60, -14, 75, 14);
+        hullGrad.addColorStop(0, isDarkMode ? '#0f172a' : '#1e293b');
+        hullGrad.addColorStop(0.55, isDarkMode ? '#334155' : '#475569');
+        hullGrad.addColorStop(1, isDarkMode ? '#64748b' : '#94a3b8');
+        ctx.fillStyle = hullGrad;
+        ctx.beginPath();
+        ctx.moveTo(76, 0);
+        ctx.quadraticCurveTo(35, -15, -52, -11);
+        ctx.lineTo(-60, 0);
+        ctx.lineTo(-52, 11);
+        ctx.quadraticCurveTo(35, 15, 76, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = `rgba(${pal.rgb1}, 0.9)`;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Glowing Neon Trim Stripe along Hull
+        ctx.strokeStyle = `rgba(${pal.rgb2}, 0.95)`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-44, 0);
+        ctx.lineTo(54, 0);
+        ctx.stroke();
+
+        // Glowing Cockpit Canopy
+        const canopyGrad = ctx.createLinearGradient(8, -8, 36, 2);
+        canopyGrad.addColorStop(0, '#38bdf8');
+        canopyGrad.addColorStop(1, '#e0f2fe');
+        ctx.fillStyle = canopyGrad;
+        ctx.beginPath();
+        ctx.ellipse(22, -3.5, 16, 4.5, -0.08, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Blinking Wingtip Beacon Light
+        const beaconAlpha = 0.5 + Math.sin(shipEntity.phase * 4) * 0.5;
+        ctx.fillStyle = `rgba(251, 191, 36, ${beaconAlpha})`;
+        ctx.beginPath();
+        ctx.arc(-44, -29, 2.6, 0, Math.PI * 2);
+        ctx.arc(74, 0, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+        bgAnimFrame = requestAnimationFrame(step);
+      }
+      bgAnimFrame = requestAnimationFrame(step);
+    }
+
+    function runOceanLinerAnimation() {
+      const canvas = document.getElementById('bg-canvas');
+      const ctx = canvas.getContext('2d');
+
+      function step() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const pal = BG_PALETTES[bgConfig.palette] || BG_PALETTES.indigo;
+        const spd = bgConfig.speed * (1 + bgBoostEnergy * 2.2);
+        bgBoostEnergy = Math.max(0, bgBoostEnergy - 0.015);
+        linerEntity.phase += 0.024 * bgConfig.speed;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // 1. Twinkling Night Stars
+        spaceStars.slice(0, 65).forEach(st => {
+          st.twinkle += 0.025 * bgConfig.speed;
+          const a = (0.3 + Math.sin(st.twinkle) * 0.3) * (isDarkMode ? 0.9 : 0.4);
+          ctx.beginPath();
+          ctx.arc(st.x, st.y * 0.65, st.r, 0, Math.PI * 2);
+          ctx.fillStyle = isDarkMode ? `rgba(255,255,255,${a})` : `rgba(51,65,85,${a})`;
+          ctx.fill();
+        });
+
+        // 2. Full Moon & Halo
+        const moonX = w * 0.82;
+        const moonY = h * 0.2;
+        const moonGlow = ctx.createRadialGradient(moonX, moonY, 10, moonX, moonY, 130);
+        moonGlow.addColorStop(0, 'rgba(254, 243, 199, 0.45)');
+        moonGlow.addColorStop(1, 'transparent');
+        ctx.fillStyle = moonGlow;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, 26, 0, Math.PI * 2);
+        ctx.fillStyle = '#fef3c7';
+        ctx.fill();
+
+        // 3. Distant Lighthouse Cliff & Rotating Light Beam
+        const lhX = w * 0.14;
+        const horizonY = h * 0.72;
+        ctx.fillStyle = isDarkMode ? '#0f172a' : '#475569';
+        ctx.beginPath();
+        ctx.moveTo(0, horizonY + 10);
+        ctx.lineTo(0, horizonY - 28);
+        ctx.quadraticCurveTo(lhX, horizonY - 45, lhX + 85, horizonY + 10);
+        ctx.closePath();
+        ctx.fill();
+
+        // Lighthouse Tower
+        const towerTopY = horizonY - 92;
+        ctx.fillStyle = isDarkMode ? '#1e293b' : '#334155';
+        ctx.fillRect(lhX - 7, towerTopY, 14, 58);
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(lhX, towerTopY, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rotating Sweeping Beam
+        const beamAngle = Math.sin(linerEntity.phase * 0.65) * 0.55;
+        ctx.save();
+        ctx.translate(lhX, towerTopY);
+        ctx.rotate(beamAngle);
+        const beamGrad = ctx.createLinearGradient(0, 0, 380, 0);
+        beamGrad.addColorStop(0, 'rgba(253, 224, 71, 0.34)');
+        beamGrad.addColorStop(1, 'transparent');
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, -4);
+        ctx.lineTo(380, -46);
+        ctx.lineTo(380, 46);
+        ctx.lineTo(0, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // 4. Back Ocean Wave Layer
+        drawOceanWave(ctx, w, h, horizonY, 14, 0.0032, linerEntity.phase * 0.8, `rgba(${pal.rgb1}, ${isDarkMode ? 0.28 : 0.18})`);
+
+        // 5. Cruising Ocean Liner Ship
+        linerEntity.x += 1.05 * spd;
+        if (linerEntity.x > w + 260) linerEntity.x = -260;
+        const shipBobY = horizonY - 6 + Math.sin(linerEntity.phase * 1.4) * 3.5;
+
+        // Rising Smoke Puffs
+        if (Math.random() < 0.18 * bgConfig.speed) {
+          linerEntity.smoke.push({ x: linerEntity.x - 16, y: shipBobY - 42, r: 4, life: 1.0 });
+        }
+        for (let i = linerEntity.smoke.length - 1; i >= 0; i--) {
+          const sm = linerEntity.smoke[i];
+          sm.x -= 0.75 * spd;
+          sm.y -= 0.45 * bgConfig.speed;
+          sm.r += 0.12;
+          sm.life -= 0.012;
+          if (sm.life <= 0) {
+            linerEntity.smoke.splice(i, 1);
+            continue;
+          }
+          ctx.beginPath();
+          ctx.arc(sm.x, sm.y, sm.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(148, 163, 184, ${sm.life * 0.25})`;
+          ctx.fill();
+        }
+
+        ctx.save();
+        ctx.translate(linerEntity.x, shipBobY);
+        // Upper Decks
+        ctx.fillStyle = isDarkMode ? '#334155' : '#64748b';
+        ctx.fillRect(-55, -26, 105, 12);
+        ctx.fillRect(-35, -36, 65, 10);
+        // Funnel
+        ctx.fillStyle = '#e11d48';
+        ctx.fillRect(-20, -48, 12, 12);
+        // Main Hull
+        ctx.fillStyle = isDarkMode ? '#0f172a' : '#1e293b';
+        ctx.beginPath();
+        ctx.moveTo(-88, -14);
+        ctx.lineTo(96, -14);
+        ctx.lineTo(74, 8);
+        ctx.lineTo(-78, 8);
+        ctx.closePath();
+        ctx.fill();
+
+        // Warm Glowing Cabin Windows
+        ctx.fillStyle = '#fde047';
+        for (let wx = -46; wx <= 42; wx += 11) {
+          ctx.fillRect(wx, -22, 5, 4);
+        }
+        for (let wx = -64; wx <= 64; wx += 14) {
+          ctx.beginPath();
+          ctx.arc(wx, -6, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Bow Headlight
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(92, -10, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 6. Front Ocean Wave Layers
+        drawOceanWave(ctx, w, h, horizonY + 14, 18, 0.0026, -linerEntity.phase * 1.1, `rgba(${pal.rgb2}, ${isDarkMode ? 0.24 : 0.16})`);
+        drawOceanWave(ctx, w, h, horizonY + 34, 12, 0.004, linerEntity.phase * 1.4, `rgba(${pal.rgb1}, ${isDarkMode ? 0.34 : 0.22})`);
+
+        bgAnimFrame = requestAnimationFrame(step);
+      }
+      bgAnimFrame = requestAnimationFrame(step);
+    }
+
+    function drawOceanWave(ctx, w, h, baseY, amp, freq, phase, fill) {
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      for (let x = 0; x <= w; x += 14) {
+        const y = baseY + Math.sin(x * freq + phase) * amp;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+
+    function seedBulletTrainScene() {
+      const w = window.innerWidth;
+      skylineBuildings = [];
+      let bx = 0;
+      while (bx < w + 120) {
+        const bw = 38 + Math.random() * 55;
+        const bh = 70 + Math.random() * 140;
+        skylineBuildings.push({ x: bx, w: bw, h: bh });
+        bx += bw + 8;
+      }
+      trainEntity = { x: -420, timer: 0 };
+    }
+
+    function runBulletTrainAnimation() {
+      const canvas = document.getElementById('bg-canvas');
+      const ctx = canvas.getContext('2d');
+
+      function step() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const pal = BG_PALETTES[bgConfig.palette] || BG_PALETTES.indigo;
+        const spd = bgConfig.speed * (1 + bgBoostEnergy * 2.5);
+        bgBoostEnergy = Math.max(0, bgBoostEnergy - 0.015);
+        const trackY = h * 0.76;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // 1. Ambient City Skyline Silhouette
+        ctx.fillStyle = isDarkMode ? 'rgba(15, 23, 42, 0.7)' : 'rgba(148, 163, 184, 0.28)';
+        skylineBuildings.forEach(b => {
+          ctx.fillRect(b.x, trackY - b.h, b.w, b.h);
+        });
+
+        // 2. Elevated Sleek Maglev Bridge Track
+        ctx.strokeStyle = `rgba(${pal.rgb1}, ${isDarkMode ? 0.55 : 0.35})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, trackY);
+        ctx.lineTo(w, trackY);
+        ctx.stroke();
+
+        // Bridge Pillars
+        ctx.fillStyle = isDarkMode ? 'rgba(30, 41, 59, 0.65)' : 'rgba(148, 163, 184, 0.35)';
+        for (let px = 80; px < w; px += 220) {
+          ctx.fillRect(px - 6, trackY, 12, h - trackY);
+        }
+
+        // 3. High-Speed Neon Bullet Train
+        trainEntity.x += 6.2 * spd;
+        if (trainEntity.x > w + 520) {
+          trainEntity.x = -480;
+        }
+
+        const tx = trainEntity.x;
+        const ty = trackY - 3;
+
+        // Speed Trail Streaks
+        const trailGrad = ctx.createLinearGradient(tx - 380, ty - 8, tx - 520, ty - 8);
+        trailGrad.addColorStop(0, `rgba(${pal.rgb2}, 0.55)`);
+        trailGrad.addColorStop(1, 'transparent');
+        ctx.strokeStyle = trailGrad;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(tx - 375, ty - 12);
+        ctx.lineTo(tx - 520, ty - 12);
+        ctx.moveTo(tx - 375, ty - 5);
+        ctx.lineTo(tx - 490, ty - 5);
+        ctx.stroke();
+
+        // Headlight Cone
+        const headGrad = ctx.createLinearGradient(tx + 36, ty - 6, tx + 210, ty - 4);
+        headGrad.addColorStop(0, 'rgba(224, 242, 254, 0.55)');
+        headGrad.addColorStop(1, 'transparent');
+        ctx.fillStyle = headGrad;
+        ctx.beginPath();
+        ctx.moveTo(tx + 34, ty - 8);
+        ctx.lineTo(tx + 210, ty - 22);
+        ctx.lineTo(tx + 210, ty + 6);
+        ctx.lineTo(tx + 34, ty - 3);
+        ctx.closePath();
+        ctx.fill();
+
+        // Train Carriages (3 Connected Sleek Cars)
+        for (let c = 0; c < 3; c++) {
+          const cx = tx - c * 132;
+          ctx.fillStyle = isDarkMode ? '#1e293b' : '#334155';
+          ctx.strokeStyle = `rgba(${pal.rgb2}, 0.85)`;
+          ctx.lineWidth = 1.4;
+
+          ctx.beginPath();
+          if (c === 0) {
+            // Aerodynamic Bullet Nose
+            ctx.moveTo(cx - 85, ty);
+            ctx.lineTo(cx - 85, ty - 20);
+            ctx.lineTo(cx + 2, ty - 20);
+            ctx.quadraticCurveTo(cx + 28, ty - 18, cx + 38, ty - 3);
+            ctx.lineTo(cx + 38, ty);
+          } else {
+            ctx.rect(cx - 85, ty - 20, 123, 20);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Neon Strip & Cabin Windows
+          ctx.fillStyle = `rgba(${pal.rgb2}, 0.9)`;
+          ctx.fillRect(cx - 80, ty - 6, c === 0 ? 105 : 114, 2.2);
+
+          ctx.fillStyle = '#bae6fd';
+          for (let wx = cx - 74; wx <= cx - 10; wx += 16) {
+            ctx.fillRect(wx, ty - 15, 10, 5);
+          }
+        }
+
+        bgAnimFrame = requestAnimationFrame(step);
+      }
+      bgAnimFrame = requestAnimationFrame(step);
+    }
+
+    function seedParticles() {
+      const count = Math.min(80, Math.floor((window.innerWidth * window.innerHeight) / 17000));
+      particles = Array.from({ length: count }, () => ({
+        x: Math.random() * window.innerWidth,
+        y: Math.random() * window.innerHeight,
+        vx: (Math.random() - 0.5) * 0.95,
+        vy: (Math.random() - 0.5) * 0.95,
+        r: Math.random() * 2 + 1.5
+      }));
+    }
+
+    function runParticlesAnimation() {
+      const canvas = document.getElementById('bg-canvas');
+      const ctx = canvas.getContext('2d');
+
+      function step() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const pal = BG_PALETTES[bgConfig.palette] || BG_PALETTES.indigo;
+        const spd = bgConfig.speed;
+
+        ctx.clearRect(0, 0, w, h);
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.x += p.vx * spd;
+          p.y += p.vy * spd;
+          if (p.x < 0 || p.x > w) p.vx *= -1;
+          if (p.y < 0 || p.y > h) p.vy *= -1;
+
+          const dxM = mousePos.x - p.x;
+          const dyM = mousePos.y - p.y;
+          const distM = Math.hypot(dxM, dyM);
+          if (distM < 160 && distM > 1) {
+            p.x -= (dxM / distM) * 0.65 * spd;
+            p.y -= (dyM / distM) * 0.65 * spd;
+          }
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${pal.rgb1}, ${isDarkMode ? 0.72 : 0.5})`;
+          ctx.fill();
+
+          for (let j = i + 1; j < particles.length; j++) {
+            const p2 = particles[j];
+            const dist = Math.hypot(p.x - p2.x, p.y - p2.y);
+            if (dist < 140) {
+              ctx.beginPath();
+              ctx.moveTo(p.x, p.y);
+              ctx.lineTo(p2.x, p2.y);
+              ctx.strokeStyle = `rgba(${pal.rgb2}, ${(1 - dist / 140) * (isDarkMode ? 0.32 : 0.22)})`;
+              ctx.lineWidth = 1;
+              ctx.stroke();
+            }
+          }
+        }
+        bgAnimFrame = requestAnimationFrame(step);
+      }
+      bgAnimFrame = requestAnimationFrame(step);
+    }
+
+    function seedGridBeams() {
+      gridBeams = Array.from({ length: 9 }, () => ({
+        horizontal: Math.random() > 0.5,
+        pos: Math.floor(Math.random() * 24) * 48,
+        progress: Math.random() * window.innerWidth,
+        dir: Math.random() > 0.5 ? 1 : -1
+      }));
+    }
+
+    function runGridAnimation() {
+      const canvas = document.getElementById('bg-canvas');
+      const ctx = canvas.getContext('2d');
+      const size = 48;
+
+      function step() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const pal = BG_PALETTES[bgConfig.palette] || BG_PALETTES.indigo;
+        const spd = bgConfig.speed * 2.6;
+
+        mousePos.sx += (mousePos.x - mousePos.sx) * 0.12;
+        mousePos.sy += (mousePos.y - mousePos.sy) * 0.12;
+
+        ctx.clearRect(0, 0, w, h);
+
+        const glow = ctx.createRadialGradient(mousePos.sx, mousePos.sy, 10, mousePos.sx, mousePos.sy, 360);
+        glow.addColorStop(0, `rgba(${pal.rgb1}, ${isDarkMode ? 0.25 : 0.15})`);
+        glow.addColorStop(1, 'transparent');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.strokeStyle = isDarkMode ? 'rgba(255, 255, 255, 0.055)' : 'rgba(15, 23, 42, 0.05)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x <= w; x += size) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let y = 0; y <= h; y += size) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+
+        gridBeams.forEach(b => {
+          b.progress += spd * b.dir;
+          if (b.horizontal) {
+            if (b.progress > w + 120) b.progress = -120;
+            if (b.progress < -120) b.progress = w + 120;
+            const g = ctx.createLinearGradient(b.progress - 65, b.pos, b.progress + 65, b.pos);
+            g.addColorStop(0, 'transparent');
+            g.addColorStop(0.5, `rgba(${pal.rgb2}, 0.72)`);
+            g.addColorStop(1, 'transparent');
+            ctx.strokeStyle = g;
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(b.progress - 65, b.pos); ctx.lineTo(b.progress + 65, b.pos); ctx.stroke();
+          } else {
+            if (b.progress > h + 120) b.progress = -120;
+            if (b.progress < -120) b.progress = h + 120;
+            const g = ctx.createLinearGradient(b.pos, b.progress - 65, b.pos, b.progress + 65);
+            g.addColorStop(0, 'transparent');
+            g.addColorStop(0.5, `rgba(${pal.rgb1}, 0.72)`);
+            g.addColorStop(1, 'transparent');
+            ctx.strokeStyle = g;
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(b.pos, b.progress - 65); ctx.lineTo(b.pos, b.progress + 65); ctx.stroke();
+          }
+        });
+
+        bgAnimFrame = requestAnimationFrame(step);
+      }
+      bgAnimFrame = requestAnimationFrame(step);
+    }
+
+    function runWavesAnimation() {
+      const canvas = document.getElementById('bg-canvas');
+      const ctx = canvas.getContext('2d');
+      let phase = 0;
+
+      function step() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const pal = BG_PALETTES[bgConfig.palette] || BG_PALETTES.indigo;
+        phase += 0.016 * bgConfig.speed;
+
+        ctx.clearRect(0, 0, w, h);
+
+        const layers = [
+          { amp: 52, freq: 0.0026, spd: 1.0, base: h * 0.66, fill: `rgba(${pal.rgb1}, ${isDarkMode ? 0.22 : 0.14})` },
+          { amp: 64, freq: 0.0020, spd: -0.8, base: h * 0.73, fill: `rgba(${pal.rgb2}, ${isDarkMode ? 0.18 : 0.12})` },
+          { amp: 38, freq: 0.0034, spd: 1.3, base: h * 0.80, fill: `rgba(${pal.rgb1}, ${isDarkMode ? 0.16 : 0.10})` }
+        ];
+
+        layers.forEach(wv => {
+          ctx.beginPath();
+          ctx.moveTo(0, h);
+          for (let x = 0; x <= w; x += 12) {
+            const y = wv.base + Math.sin(x * wv.freq + phase * wv.spd) * wv.amp + Math.cos(x * wv.freq * 0.5 - phase) * (wv.amp * 0.35);
+            ctx.lineTo(x, y);
+          }
+          ctx.lineTo(w, h);
+          ctx.closePath();
+          ctx.fillStyle = wv.fill;
+          ctx.fill();
+        });
+
+        bgAnimFrame = requestAnimationFrame(step);
+      }
+      bgAnimFrame = requestAnimationFrame(step);
+    }
+
+    /* ==================== NAVIGATION & SIDEBAR LABELS ==================== */
+    function setActiveNav(nav) {
+      activeNav = nav;
+      updateNavHighlight();
+      const hideCreator = nav === 'archive' || nav === 'trash';
+      document.getElementById('note-creator-wrapper').classList.toggle('hidden', hideCreator);
+      document.getElementById('trash-banner').classList.toggle('hidden', nav !== 'trash');
+      renderNotes();
+    }
+
+    function updateNavHighlight() {
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        if (!btn.dataset.nav) return;
+        const active = btn.dataset.nav === activeNav;
+        btn.className = active
+          ? 'nav-item flex items-center gap-4 pl-6 pr-4 h-11 rounded-r-full text-sm font-semibold bg-amber-400/20 text-amber-500 dark:text-amber-300 border-l-4 border-amber-400 transition cursor-pointer'
+          : 'nav-item flex items-center gap-4 pl-6 pr-4 h-11 rounded-r-full text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 transition cursor-pointer';
+      });
+    }
+
+    function renderSidebarLabels() {
+      const container = document.getElementById('sidebar-labels-list');
+      container.innerHTML = labels.map(lbl => `
+        <button type="button" data-nav="label:${escapeHtml(lbl)}" onclick="setActiveNav('label:${escapeHtml(lbl)}')" class="nav-item flex items-center gap-4 pl-6 pr-4 h-11 rounded-r-full text-sm font-medium transition cursor-pointer">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+          <span class="nav-label truncate">${escapeHtml(lbl)}</span>
+        </button>
+      `).join('');
+      updateNavHighlight();
+    }
+
+    function openLabelManagerModal() {
+      renderLabelManagerList();
+      document.getElementById('label-modal').classList.remove('hidden');
+    }
+
+    function closeLabelManagerModal(e) {
+      if (!e || e.target.id === 'label-modal') {
+        document.getElementById('label-modal').classList.add('hidden');
+      }
+    }
+
+    function renderLabelManagerList() {
+      const list = document.getElementById('label-manager-list');
+      list.innerHTML = labels.map((lbl, idx) => `
+        <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-black/5 dark:bg-white/5 text-sm">
+          <span class="font-medium">${escapeHtml(lbl)}</span>
+          <button type="button" onclick="deleteLabel(${idx})" class="text-slate-400 hover:text-rose-400 text-xs px-2 py-0.5 cursor-pointer" title="Xóa nhãn">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function addNewLabel() {
+      const input = document.getElementById('new-label-input');
+      const val = input.value.trim();
+      if (!val || labels.includes(val)) return;
+      labels.push(val);
+      input.value = '';
+      saveLabels();
+      renderSidebarLabels();
+      renderLabelManagerList();
+      showToast(`Đã thêm nhãn "${val}"`);
+    }
+
+    function deleteLabel(idx) {
+      const removed = labels.splice(idx, 1)[0];
+      notes.forEach(n => {
+        if (n.labels) n.labels = n.labels.filter(l => l !== removed);
+      });
+      if (activeNav === `label:${removed}`) setActiveNav('notes');
+      saveLabels();
+      saveNotes();
+      renderSidebarLabels();
+      renderLabelManagerList();
+      renderNotes();
+    }
+
+    function handleSearch(val) {
+      searchQuery = val.trim().toLowerCase();
+      document.getElementById('clear-search-btn').classList.toggle('hidden', !searchQuery);
+      renderNotes();
+    }
+
+    function clearSearch() {
+      document.getElementById('search-input').value = '';
+      handleSearch('');
+    }
+
+    /* ==================== NOTE CREATOR & SKETCH PAD ==================== */
+    function expandCreator(mode) {
+      document.getElementById('creator-collapsed').classList.add('hidden');
+      document.getElementById('creator-expanded').classList.remove('hidden');
+      if (mode === 'checklist') {
+        creatorDraft.isChecklist = true;
+      } else if (mode === 'drawing') {
+        toggleCreatorSketchPad(true);
+      }
+      renderCreatorUI();
+      if (mode === 'checklist') {
+        document.getElementById('creator-new-task').focus();
+      } else if (mode === 'text') {
+        document.getElementById('creator-content').focus();
+      }
+    }
+
+    function cancelCreator() {
+      creatorDraft = makeBlankDraft();
+      document.getElementById('creator-title').value = '';
+      document.getElementById('creator-content').value = '';
+      document.getElementById('creator-new-task').value = '';
+      document.getElementById('creator-priority-select').value = 'normal';
+      document.getElementById('creator-reminder-input').value = '';
+      document.getElementById('creator-sketch-pad').classList.add('hidden');
+      document.getElementById('creator-expanded').classList.add('hidden');
+      document.getElementById('creator-collapsed').classList.remove('hidden');
+    }
+
+    function toggleCreatorPin() {
+      creatorDraft.pinned = !creatorDraft.pinned;
+      renderCreatorUI();
+    }
+
+    function toggleCreatorMode() {
+      if (!creatorDraft.isChecklist) {
+        const lines = document.getElementById('creator-content').value.split('\n').map(s => s.trim()).filter(Boolean);
+        creatorDraft.tasks = lines.map((text, i) => ({ id: 'ct_' + Date.now() + i, text, done: false }));
+        creatorDraft.isChecklist = true;
+      } else {
+        document.getElementById('creator-content').value = creatorDraft.tasks.map(t => t.text).join('\n');
+        creatorDraft.tasks = [];
+        creatorDraft.isChecklist = false;
+      }
+      renderCreatorUI();
+    }
+
+    function handleCreatorTaskEnter(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const text = e.target.value.trim();
+        if (text) {
+          creatorDraft.tasks.push({ id: 'ct_' + Date.now(), text, done: false });
+          e.target.value = '';
+          renderCreatorUI();
+        }
+      }
+    }
+
+    function toggleCreatorTask(id) {
+      const t = creatorDraft.tasks.find(x => x.id === id);
+      if (t) t.done = !t.done;
+      renderCreatorUI();
+    }
+
+    function removeCreatorTask(id) {
+      creatorDraft.tasks = creatorDraft.tasks.filter(x => x.id !== id);
+      renderCreatorUI();
+    }
+
+    function toggleCreatorLabel(lbl) {
+      if (creatorDraft.labels.includes(lbl)) {
+        creatorDraft.labels = creatorDraft.labels.filter(l => l !== lbl);
+      } else {
+        creatorDraft.labels.push(lbl);
+      }
+      renderCreatorUI();
+    }
+
+    function renderCreatorUI() {
+      const box = document.getElementById('creator-expanded');
+      const col = CARD_COLORS.find(c => c.id === creatorDraft.color) || CARD_COLORS[0];
+      box.style.backgroundColor = isDarkMode ? col.darkBg : col.lightBg;
+      box.style.borderColor = isDarkMode ? col.darkBorder : col.lightBorder;
+
+      document.getElementById('creator-pin-btn').innerHTML = creatorDraft.pinned
+        ? '<svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="currentColor"><path d="M16 3H8v2h1v5l-2 2v2h4v7l1 1 1-1v-7h4v-2l-2-2V5h1V3z"/></svg>'
+        : '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3H8v2h1v5l-2 2v2h4v7l1 1 1-1v-7h4v-2l-2-2V5h1V3z"/></svg>';
+
+      document.getElementById('creator-text-area').classList.toggle('hidden', creatorDraft.isChecklist);
+      document.getElementById('creator-checklist-area').classList.toggle('hidden', !creatorDraft.isChecklist);
+
+      if (creatorDraft.isChecklist) {
+        document.getElementById('creator-tasks-list').innerHTML = creatorDraft.tasks.map(t => `
+          <div class="flex items-center gap-2">
+            <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleCreatorTask('${t.id}')" class="w-4 h-4 rounded accent-amber-400 cursor-pointer" />
+            <span class="flex-1 text-sm ${t.done ? 'line-through opacity-55' : ''}">${escapeHtml(t.text)}</span>
+            <button type="button" onclick="removeCreatorTask('${t.id}')" class="text-xs text-slate-400 hover:text-rose-400 px-1 cursor-pointer">✕</button>
+          </div>
+        `).join('');
+      }
+
+      /* Sketch Preview */
+      const sketchBox = document.getElementById('creator-sketch-preview');
+      if (creatorDraft.sketch) {
+        sketchBox.classList.remove('hidden');
+        document.getElementById('creator-sketch-img').src = creatorDraft.sketch;
+      } else {
+        sketchBox.classList.add('hidden');
+      }
+
+      /* Color Swatches */
+      document.getElementById('creator-color-swatches').innerHTML = CARD_COLORS.map(c => `
+        <button type="button" onclick="creatorDraft.color = '${c.id}'; renderCreatorUI();" style="background:${c.dot}" class="w-5 h-5 rounded-full border ${creatorDraft.color === c.id ? 'ring-2 ring-white scale-110' : 'border-white/30 opacity-80 hover:opacity-100'} cursor-pointer transition" title="${c.name}"></button>
+      `).join('');
+
+      /* Labels Toggle Bar */
+      document.getElementById('creator-labels-bar').innerHTML = `<span class="text-[11px] text-slate-400 mr-1">Nhãn:</span>` + labels.map(lbl => {
+        const active = creatorDraft.labels.includes(lbl);
+        return `<button type="button" onclick="toggleCreatorLabel('${escapeHtml(lbl)}')" class="px-2 py-0.5 rounded-full text-[11px] font-medium border transition cursor-pointer ${active ? 'bg-amber-400/25 border-amber-400 text-amber-500 dark:text-amber-300' : 'border-slate-400/30 opacity-70 hover:opacity-100'}">${escapeHtml(lbl)}</button>`;
+      }).join('');
+    }
+
+    function saveNewNote() {
+      const title = document.getElementById('creator-title').value.trim();
+      const content = document.getElementById('creator-content').value.trim();
+      const pendingTask = document.getElementById('creator-new-task').value.trim();
+      if (creatorDraft.isChecklist && pendingTask) {
+        creatorDraft.tasks.push({ id: 'ct_' + Date.now(), text: pendingTask, done: false });
+      }
+
+      if (!document.getElementById('creator-sketch-pad').classList.contains('hidden')) {
+        saveSketchPadToCreator();
+      }
+
+      const hasData = title || content || creatorDraft.tasks.length > 0 || creatorDraft.sketch;
+      if (!hasData) {
+        cancelCreator();
+        return;
+      }
+
+      const minOrder = notes.reduce((m, n) => Math.min(m, n.order || 0), 0);
+      notes.unshift({
+        id: 'n_' + Date.now(),
+        title,
+        content: creatorDraft.isChecklist ? '' : content,
+        isChecklist: creatorDraft.isChecklist,
+        tasks: creatorDraft.tasks,
+        color: creatorDraft.color,
+        labels: [...creatorDraft.labels],
+        priority: creatorDraft.priority,
+        reminder: creatorDraft.reminder,
+        reminderNotified: false,
+        pinned: creatorDraft.pinned,
+        archived: false,
+        trashed: false,
+        sketch: creatorDraft.sketch,
+        order: minOrder - 1,
+        createdAt: Date.now()
+      });
+
+      saveNotes();
+      cancelCreator();
+      renderNotes();
+      showToast('Đã lưu ghi chú mới!');
+    }
+
+    /* Embedded Drawing Pad Logic */
+    function initSketchPad() {
+      const colorsDiv = document.getElementById('sketch-color-buttons');
+      colorsDiv.innerHTML = SKETCH_COLORS.map(hex => `
+        <button type="button" onclick="setSketchColor('${hex}')" style="background:${hex}" class="w-5 h-5 rounded-full border border-slate-300 cursor-pointer"></button>
+      `).join('');
+
+      const canvas = document.getElementById('sketch-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      canvas.addEventListener('pointerdown', (e) => {
+        isSketching = true;
+        canvas.setPointerCapture(e.pointerId);
+        lastSketchPt = getSketchCoords(e, canvas);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!isSketching || !lastSketchPt) return;
+        const pt = getSketchCoords(e, canvas);
+        const brushSize = Number(document.getElementById('sketch-brush-size').value) || 4;
+        ctx.beginPath();
+        ctx.moveTo(lastSketchPt.x, lastSketchPt.y);
+        ctx.lineTo(pt.x, pt.y);
+        ctx.strokeStyle = sketchEraser ? '#ffffff' : sketchColor;
+        ctx.lineWidth = sketchEraser ? brushSize * 3 : brushSize;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+        lastSketchPt = pt;
+      });
+
+      canvas.addEventListener('pointerup', () => {
+        isSketching = false;
+        lastSketchPt = null;
+      });
+    }
+
+    function getSketchCoords(e, canvas) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (e.clientX - rect.left) * (canvas.width / rect.width),
+        y: (e.clientY - rect.top) * (canvas.height / rect.height)
+      };
+    }
+
+    function setSketchColor(hex) {
+      sketchColor = hex;
+      sketchEraser = false;
+      document.getElementById('sketch-eraser-btn').classList.remove('bg-amber-200');
+    }
+
+    function toggleSketchEraser() {
+      sketchEraser = !sketchEraser;
+      document.getElementById('sketch-eraser-btn').classList.toggle('bg-amber-200', sketchEraser);
+    }
+
+    function clearSketchPad() {
+      const canvas = document.getElementById('sketch-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function toggleCreatorSketchPad(forceOpen) {
+      const pad = document.getElementById('creator-sketch-pad');
+      const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : pad.classList.contains('hidden');
+      pad.classList.toggle('hidden', !shouldOpen);
+      if (shouldOpen && creatorDraft.sketch) {
+        const canvas = document.getElementById('sketch-canvas');
+        const ctx = canvas.getContext('2d');
+        const img = new Image();
+        img.onload = () => ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        img.src = creatorDraft.sketch;
+      }
+    }
+
+    function saveSketchPadToCreator() {
+      const canvas = document.getElementById('sketch-canvas');
+      creatorDraft.sketch = canvas.toDataURL('image/png');
+      document.getElementById('creator-sketch-pad').classList.add('hidden');
+      renderCreatorUI();
+    }
+
+    function removeCreatorSketch() {
+      creatorDraft.sketch = null;
+      clearSketchPad();
+      renderCreatorUI();
+    }
+
+    /* ==================== RENDER NOTES MASONRY / LIST ==================== */
+    function renderNotes() {
+      let filtered = notes.filter(n => {
+        if (activeNav === 'trash') return n.trashed;
+        if (n.trashed) return false;
+        if (activeNav === 'archive') return n.archived;
+        if (n.archived) return false;
+        if (activeNav === 'reminders') return Boolean(n.reminder);
+        if (activeNav === 'priority') return n.priority === 'high';
+        if (activeNav.startsWith('label:')) {
+          const targetLbl = activeNav.slice(6);
+          return Array.isArray(n.labels) && n.labels.includes(targetLbl);
+        }
+        return true;
+      });
+
+      if (searchQuery) {
+        filtered = filtered.filter(n => {
+          const inTitle = (n.title || '').toLowerCase().includes(searchQuery);
+          const inContent = (n.content || '').toLowerCase().includes(searchQuery);
+          const inTasks = (n.tasks || []).some(t => t.text.toLowerCase().includes(searchQuery));
+          const inLabels = (n.labels || []).some(l => l.toLowerCase().includes(searchQuery));
+          return inTitle || inContent || inTasks || inLabels;
+        });
+      }
+
+      filtered.sort((a, b) => (a.order || 0) - (b.order || 0));
+
+      const emptyEl = document.getElementById('empty-state');
+      const pinnedSec = document.getElementById('pinned-section');
+      const othersLabel = document.getElementById('others-label');
+      const pinnedGrid = document.getElementById('pinned-grid');
+      const othersGrid = document.getElementById('others-grid');
+
+      const layoutCls = isListView ? 'list-layout' : 'masonry-grid';
+      pinnedGrid.className = layoutCls;
+      othersGrid.className = layoutCls;
+
+      if (filtered.length === 0) {
+        emptyEl.classList.remove('hidden');
+        pinnedSec.classList.add('hidden');
+        othersLabel.classList.add('hidden');
+        pinnedGrid.innerHTML = '';
+        othersGrid.innerHTML = '';
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+
+      if (activeNav !== 'archive' && activeNav !== 'trash') {
+        const pinned = filtered.filter(n => n.pinned);
+        const others = filtered.filter(n => !n.pinned);
+        if (pinned.length > 0) {
+          pinnedSec.classList.remove('hidden');
+          othersLabel.classList.toggle('hidden', others.length === 0);
+          pinnedGrid.innerHTML = pinned.map(renderNoteCardHTML).join('');
+        } else {
+          pinnedSec.classList.add('hidden');
+          othersLabel.classList.add('hidden');
+          pinnedGrid.innerHTML = '';
+        }
+        othersGrid.innerHTML = others.map(renderNoteCardHTML).join('');
+      } else {
+        pinnedSec.classList.add('hidden');
+        othersLabel.classList.add('hidden');
+        pinnedGrid.innerHTML = '';
+        othersGrid.innerHTML = filtered.map(renderNoteCardHTML).join('');
+      }
+    }
+
+    function renderNoteCardHTML(note) {
+      const col = CARD_COLORS.find(c => c.id === note.color) || CARD_COLORS[0];
+      const styleStr = `background-color: ${isDarkMode ? col.darkBg : col.lightBg}; border-color: ${isDarkMode ? col.darkBorder : col.lightBorder};`;
+
+      let sketchHTML = '';
+      if (note.sketch) {
+        sketchHTML = `<div class="bg-white border-b border-slate-300/30"><img src="${note.sketch}" alt="Sketch" class="w-full max-h-48 object-contain block" /></div>`;
+      }
+
+      let priorityBadge = '';
+      if (note.priority === 'high') {
+        priorityBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-400/30">🔴 Ưu tiên cao</span>';
+      } else if (note.priority === 'medium') {
+        priorityBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-400/30">🟡 Trung bình</span>';
+      }
+
+      let bodyHTML = '';
+      if (note.isChecklist && Array.isArray(note.tasks)) {
+        bodyHTML = `<div class="space-y-1.5 mt-2">
+          ${note.tasks.map(t => `
+            <div onclick="event.stopPropagation(); toggleCardTask('${note.id}', '${t.id}')" class="flex items-start gap-2 text-sm cursor-pointer">
+              <input type="checkbox" ${t.done ? 'checked' : ''} class="mt-0.5 w-3.5 h-3.5 rounded accent-amber-400 pointer-events-none" />
+              <span class="leading-snug break-words ${t.done ? 'line-through opacity-55' : ''}">${escapeHtml(t.text)}</span>
+            </div>
+          `).join('')}
+        </div>`;
+      } else if (note.content) {
+        bodyHTML = `<div class="text-sm whitespace-pre-line break-words leading-relaxed mt-1.5 opacity-90">${escapeHtml(note.content)}</div>`;
+      }
+
+      let chipsHTML = '';
+      const chips = [];
+      if (priorityBadge) chips.push(priorityBadge);
+      if (note.reminder) {
+        const dt = new Date(note.reminder);
+        const label = dt.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+        chips.push(`<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-black/10 dark:bg-white/10">⏰ ${label}</span>`);
+      }
+      if (Array.isArray(note.labels)) {
+        note.labels.forEach(l => {
+          chips.push(`<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-black/10 dark:bg-white/10">#${escapeHtml(l)}</span>`);
+        });
+      }
+      if (chips.length > 0) {
+        chipsHTML = `<div class="flex flex-wrap gap-1.5 mt-3">${chips.join('')}</div>`;
+      }
+
+      let actionsHTML = '';
+      if (note.trashed) {
+        actionsHTML = `
+          <div class="card-actions flex items-center gap-1 px-2.5 py-1.5" onclick="event.stopPropagation()">
+            <button type="button" onclick="deleteForever('${note.id}')" class="px-2.5 py-1 rounded-lg hover:bg-rose-500/20 text-rose-400 text-xs font-medium cursor-pointer">Xóa vĩnh viễn</button>
+            <button type="button" onclick="restoreFromTrash('${note.id}')" class="px-2.5 py-1 rounded-lg hover:bg-emerald-500/20 text-emerald-400 text-xs font-medium cursor-pointer">Khôi phục</button>
+          </div>
+        `;
+      } else {
+        actionsHTML = `
+          <div class="card-actions flex items-center justify-between px-2 py-1.5" onclick="event.stopPropagation()">
+            <div class="flex items-center gap-1">
+              ${CARD_COLORS.slice(0, 6).map(c => `
+                <button type="button" onclick="quickSetCardColor('${note.id}', '${c.id}')" style="background:${c.dot}" class="w-3.5 h-3.5 rounded-full border border-white/40 hover:scale-125 transition cursor-pointer" title="${c.name}"></button>
+              `).join('')}
+            </div>
+            <div class="flex items-center gap-0.5">
+              <button type="button" onclick="toggleArchive('${note.id}')" class="p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 text-slate-500 dark:text-slate-300 cursor-pointer" title="${note.archived ? 'Bỏ lưu trữ' : 'Lưu trữ'}">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
+              </button>
+              <button type="button" onclick="moveToTrash('${note.id}')" class="p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 text-slate-500 dark:text-slate-300 cursor-pointer" title="Chuyển vào thùng rác">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div
+          draggable="${!note.trashed}"
+          ondragstart="onCardDragStart(event, '${note.id}')"
+          ondragover="onCardDragOver(event)"
+          ondragenter="onCardDragEnter(event)"
+          ondragleave="onCardDragLeave(event)"
+          ondrop="onCardDrop(event, '${note.id}')"
+          ondragend="onCardDragEnd()"
+          onclick="openEditModal('${note.id}')"
+          style="${styleStr}"
+          class="masonry-item glass-card rounded-2xl border cursor-pointer overflow-hidden select-none"
+        >
+          ${sketchHTML}
+          <div class="p-4 pb-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="font-bold text-[15px] leading-snug break-words flex-1">${escapeHtml(note.title || '')}</h3>
+              ${!note.trashed ? `
+                <button type="button" onclick="event.stopPropagation(); togglePin('${note.id}')" class="card-actions p-1.5 -mr-1.5 -mt-1 rounded-full hover:bg-black/10 dark:hover:bg-white/10 shrink-0 cursor-pointer" title="${note.pinned ? 'Bỏ ghim' : 'Ghim ghi chú'}">
+                  ${note.pinned
+                    ? '<svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="currentColor"><path d="M16 3H8v2h1v5l-2 2v2h4v7l1 1 1-1v-7h4v-2l-2-2V5h1V3z"/></svg>'
+                    : '<svg class="w-4 h-4 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3H8v2h1v5l-2 2v2h4v7l1 1 1-1v-7h4v-2l-2-2V5h1V3z"/></svg>'
+                  }
+                </button>
+              ` : ''}
+            </div>
+            ${bodyHTML}
+            ${chipsHTML}
+          </div>
+          ${actionsHTML}
+        </div>
+      `;
+    }
+
+    /* ==================== CARD ACTIONS & DRAG REORDER ==================== */
+    function togglePin(id) {
+      const n = notes.find(x => x.id === id);
+      if (!n) return;
+      n.pinned = !n.pinned;
+      if (n.pinned) n.archived = false;
+      saveNotes();
+      renderNotes();
+    }
+
+    function quickSetCardColor(id, colorId) {
+      const n = notes.find(x => x.id === id);
+      if (!n) return;
+      n.color = colorId;
+      saveNotes();
+      renderNotes();
+    }
+
+    function toggleArchive(id) {
+      const n = notes.find(x => x.id === id);
+      if (!n) return;
+      n.archived = !n.archived;
+      if (n.archived) n.pinned = false;
+      saveNotes();
+      renderNotes();
+      showToast(n.archived ? 'Đã lưu trữ ghi chú' : 'Đã khôi phục từ lưu trữ');
+    }
+
+    function moveToTrash(id) {
+      const n = notes.find(x => x.id === id);
+      if (!n) return;
+      n.trashed = true;
+      n.pinned = false;
+      saveNotes();
+      renderNotes();
+      showToast('Đã chuyển vào Thùng rác');
+    }
+
+    function restoreFromTrash(id) {
+      const n = notes.find(x => x.id === id);
+      if (!n) return;
+      n.trashed = false;
+      saveNotes();
+      renderNotes();
+      showToast('Đã khôi phục ghi chú');
+    }
+
+    function deleteForever(id) {
+      notes = notes.filter(x => x.id !== id);
+      saveNotes();
+      renderNotes();
+      showToast('Đã xóa vĩnh viễn');
+    }
+
+    function emptyTrash() {
+      notes = notes.filter(x => !x.trashed);
+      saveNotes();
+      renderNotes();
+      showToast('Đã dọn sạch Thùng rác');
+    }
+
+    function toggleCardTask(noteId, taskId) {
+      const n = notes.find(x => x.id === noteId);
+      if (!n || !n.tasks) return;
+      const t = n.tasks.find(x => x.id === taskId);
+      if (t) {
+        t.done = !t.done;
+        saveNotes();
+        renderNotes();
+      }
+    }
+
+    function onCardDragStart(e, id) {
+      draggedNoteId = id;
+      e.dataTransfer.effectAllowed = 'move';
+      setTimeout(() => e.target.classList.add('dragging'), 0);
+    }
+
+    function onCardDragOver(e) {
+      e.preventDefault();
+    }
+
+    function onCardDragEnter(e) {
+      const card = e.target.closest('.glass-card');
+      if (card && draggedNoteId) card.classList.add('drag-over');
+    }
+
+    function onCardDragLeave(e) {
+      const card = e.target.closest('.glass-card');
+      if (card) card.classList.remove('drag-over');
+    }
+
+    function onCardDrop(e, targetId) {
+      e.preventDefault();
+      const card = e.target.closest('.glass-card');
+      if (card) card.classList.remove('drag-over');
+      if (!draggedNoteId || draggedNoteId === targetId) return;
+
+      const dragged = notes.find(n => n.id === draggedNoteId);
+      const target = notes.find(n => n.id === targetId);
+      if (!dragged || !target) return;
+
+      dragged.pinned = target.pinned;
+      const ordered = [...notes].sort((a, b) => (a.order || 0) - (b.order || 0));
+      const fromIdx = ordered.findIndex(n => n.id === draggedNoteId);
+      const toIdx = ordered.findIndex(n => n.id === targetId);
+      if (fromIdx > -1 && toIdx > -1) {
+        const [item] = ordered.splice(fromIdx, 1);
+        ordered.splice(toIdx, 0, item);
+        ordered.forEach((n, idx) => { n.order = idx; });
+      }
+      saveNotes();
+      renderNotes();
+    }
+
+    function onCardDragEnd() {
+      draggedNoteId = null;
+      document.querySelectorAll('.glass-card').forEach(c => c.classList.remove('dragging', 'drag-over'));
+    }
+
+    /* ==================== FULL EDIT MODAL ==================== */
+    function openEditModal(id) {
+      const n = notes.find(x => x.id === id);
+      if (!n) return;
+      if (n.trashed) {
+        showToast('Hãy khôi phục ghi chú trước khi chỉnh sửa.');
+        return;
+      }
+      editingNoteId = id;
+      editDraft = JSON.parse(JSON.stringify(n));
+      document.getElementById('edit-title').value = editDraft.title || '';
+      document.getElementById('edit-content').value = editDraft.content || '';
+      document.getElementById('edit-priority-select').value = editDraft.priority || 'normal';
+      document.getElementById('edit-reminder-input').value = editDraft.reminder || '';
+      document.getElementById('edit-modal').classList.remove('hidden');
+      renderEditModal();
+    }
+
+    function renderEditModal() {
+      if (!editDraft) return;
+      const card = document.getElementById('edit-modal-card');
+      const col = CARD_COLORS.find(c => c.id === editDraft.color) || CARD_COLORS[0];
+      card.style.backgroundColor = isDarkMode ? col.darkBg : col.lightBg;
+      card.style.borderColor = isDarkMode ? col.darkBorder : col.lightBorder;
+
+      document.getElementById('edit-pin-btn').innerHTML = editDraft.pinned
+        ? '<svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="currentColor"><path d="M16 3H8v2h1v5l-2 2v2h4v7l1 1 1-1v-7h4v-2l-2-2V5h1V3z"/></svg>'
+        : '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3H8v2h1v5l-2 2v2h4v7l1 1 1-1v-7h4v-2l-2-2V5h1V3z"/></svg>';
+
+      const sketchBox = document.getElementById('edit-sketch-box');
+      if (editDraft.sketch) {
+        sketchBox.classList.remove('hidden');
+        document.getElementById('edit-sketch-img').src = editDraft.sketch;
+      } else {
+        sketchBox.classList.add('hidden');
+      }
+
+      document.getElementById('edit-text-area').classList.toggle('hidden', editDraft.isChecklist);
+      document.getElementById('edit-checklist-area').classList.toggle('hidden', !editDraft.isChecklist);
+
+      if (editDraft.isChecklist) {
+        document.getElementById('edit-tasks-list').innerHTML = (editDraft.tasks || []).map(t => `
+          <div class="flex items-center gap-2">
+            <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleEditTask('${t.id}')" class="w-4 h-4 rounded accent-amber-400 cursor-pointer" />
+            <input type="text" value="${escapeHtml(t.text)}" onchange="updateEditTask('${t.id}', this.value)" class="flex-1 bg-transparent text-sm focus:outline-none ${t.done ? 'line-through opacity-55' : ''}" />
+            <button type="button" onclick="removeEditTask('${t.id}')" class="text-xs text-slate-400 hover:text-rose-400 px-1 cursor-pointer">✕</button>
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('edit-color-swatches').innerHTML = CARD_COLORS.map(c => `
+        <button type="button" onclick="editDraft.color = '${c.id}'; renderEditModal();" style="background:${c.dot}" class="w-5 h-5 rounded-full border ${editDraft.color === c.id ? 'ring-2 ring-white scale-110' : 'border-white/30 opacity-80 hover:opacity-100'} cursor-pointer transition"></button>
+      `).join('');
+
+      document.getElementById('edit-labels-bar').innerHTML = `<span class="text-[11px] text-slate-400 mr-1">Nhãn:</span>` + labels.map(lbl => {
+        const active = (editDraft.labels || []).includes(lbl);
+        return `<button type="button" onclick="toggleEditLabel('${escapeHtml(lbl)}')" class="px-2 py-0.5 rounded-full text-[11px] font-medium border transition cursor-pointer ${active ? 'bg-amber-400/25 border-amber-400 text-amber-500 dark:text-amber-300' : 'border-slate-400/30 opacity-70 hover:opacity-100'}">${escapeHtml(lbl)}</button>`;
+      }).join('');
+    }
+
+    function toggleEditPin() {
+      editDraft.pinned = !editDraft.pinned;
+      renderEditModal();
+    }
+
+    function removeEditSketch() {
+      editDraft.sketch = null;
+      renderEditModal();
+    }
+
+    function toggleEditMode() {
+      if (!editDraft.isChecklist) {
+        const lines = document.getElementById('edit-content').value.split('\n').map(s => s.trim()).filter(Boolean);
+        editDraft.tasks = lines.map((text, i) => ({ id: 'et_' + Date.now() + i, text, done: false }));
+        editDraft.isChecklist = true;
+      } else {
+        document.getElementById('edit-content').value = (editDraft.tasks || []).map(t => t.text).join('\n');
+        editDraft.tasks = [];
+        editDraft.isChecklist = false;
+      }
+      renderEditModal();
+    }
+
+    function handleEditTaskEnter(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const text = e.target.value.trim();
+        if (text) {
+          editDraft.tasks.push({ id: 'et_' + Date.now(), text, done: false });
+          e.target.value = '';
+          renderEditModal();
+        }
+      }
+    }
+
+    function toggleEditTask(id) {
+      const t = editDraft.tasks.find(x => x.id === id);
+      if (t) t.done = !t.done;
+      renderEditModal();
+    }
+
+    function updateEditTask(id, val) {
+      const t = editDraft.tasks.find(x => x.id === id);
+      if (t) t.text = val;
+    }
+
+    function removeEditTask(id) {
+      editDraft.tasks = editDraft.tasks.filter(x => x.id !== id);
+      renderEditModal();
+    }
+
+    function toggleEditLabel(lbl) {
+      editDraft.labels = editDraft.labels || [];
+      if (editDraft.labels.includes(lbl)) {
+        editDraft.labels = editDraft.labels.filter(l => l !== lbl);
+      } else {
+        editDraft.labels.push(lbl);
+      }
+      renderEditModal();
+    }
+
+    function saveAndCloseEditModal() {
+      if (!editingNoteId || !editDraft) return;
+      const idx = notes.findIndex(n => n.id === editingNoteId);
+      if (idx > -1) {
+        editDraft.title = document.getElementById('edit-title').value.trim();
+        editDraft.content = editDraft.isChecklist ? '' : document.getElementById('edit-content').value.trim();
+        notes[idx] = editDraft;
+        saveNotes();
+        renderNotes();
+      }
+      editingNoteId = null;
+      editDraft = null;
+      document.getElementById('edit-modal').classList.add('hidden');
+    }
+
+    function closeEditModal(e) {
+      if (e.target.id === 'edit-modal') {
+        saveAndCloseEditModal();
+      }
+    }
+
+    /* ==================== HEADER CONTROLS & APP BOOTSTRAP ==================== */
+    function updateHeaderIcons() {
+      const viewBtn = document.getElementById('view-toggle-btn');
+      if (viewBtn) {
+        viewBtn.innerHTML = isListView
+          ? '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>'
+          : '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>';
+      }
+
+      const themeBtn = document.getElementById('theme-toggle-btn');
+      if (themeBtn) {
+        themeBtn.innerHTML = isDarkMode
+          ? '<svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>'
+          : '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>';
+      }
+    }
+
+    function toggleSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      if (sidebar) sidebar.classList.toggle('collapsed');
+    }
+
+    function toggleLayoutView() {
+      isListView = !isListView;
+      try {
+        localStorage.setItem(KEY_VIEW, isListView ? 'list' : 'grid');
+      } catch (e) {}
+      updateHeaderIcons();
+      renderNotes();
+    }
+
+    function toggleTheme() {
+      isDarkMode = !isDarkMode;
+      document.documentElement.classList.toggle('dark', isDarkMode);
+      try {
+        localStorage.setItem(KEY_THEME, isDarkMode ? 'dark' : 'light');
+      } catch (e) {}
+      updateHeaderIcons();
+      renderNotes();
+      if (!document.getElementById('creator-expanded').classList.contains('hidden')) {
+        renderCreatorUI();
+      }
+      if (!document.getElementById('edit-modal').classList.contains('hidden')) {
+        renderEditModal();
+      }
+    }
+
+    function toggleBgStudio(e) {
+      if (e) e.stopPropagation();
+      const panel = document.getElementById('bg-studio-panel');
+      if (panel) panel.classList.toggle('hidden');
+    }
+
+    function setBgMode(mode) {
+      bgConfig.mode = mode;
+      persistBgConfig();
+      startBgLoop();
+    }
+
+    function setBgPalette(palette) {
+      bgConfig.palette = palette;
+      persistBgConfig();
+      updateBgStudioControls();
+      applyAuroraColors();
+    }
+
+    function setBgSpeed(val) {
+      bgConfig.speed = parseFloat(val) || 1.0;
+      const lbl = document.getElementById('bg-speed-label');
+      if (lbl) lbl.textContent = bgConfig.speed.toFixed(1) + 'x';
+      persistBgConfig();
+    }
+
+    function loadAppState() {
+      try {
+        const savedTheme = localStorage.getItem(KEY_THEME);
+        isDarkMode = savedTheme !== 'light';
+        document.documentElement.classList.toggle('dark', isDarkMode);
+
+        const savedView = localStorage.getItem(KEY_VIEW);
+        isListView = savedView === 'list';
+
+        const savedLabels = localStorage.getItem(KEY_LABELS);
+        if (savedLabels) {
+          const parsedLabels = JSON.parse(savedLabels);
+          if (Array.isArray(parsedLabels) && parsedLabels.length > 0) {
+            labels = parsedLabels;
+          }
+        }
+
+        const savedBg = localStorage.getItem(KEY_BG);
+        if (savedBg) {
+          const parsedBg = JSON.parse(savedBg);
+          bgConfig = { ...bgConfig, ...parsedBg };
+        }
+
+        const savedNotes = localStorage.getItem(KEY_NOTES);
+        if (savedNotes) {
+          const parsedNotes = JSON.parse(savedNotes);
+          if (Array.isArray(parsedNotes)) {
+            notes = parsedNotes;
+          }
+        } else {
+          notes = [
+            {
+              id: 'n_welcome_1',
+              title: 'Chào mừng đến với KeepFlow AI ✨',
+              content: 'Ghi chú thông minh kết hợp nền động 60 FPS.\n• Nhấp vào "Nền động" trên thanh công cụ để đổi giữa Phi thuyền AI, Tàu đêm, Tàu cao tốc hoặc Cực quang.\n• Kéo thả các thẻ ghi chú để sắp xếp thứ tự.',
+              isChecklist: false,
+              tasks: [],
+              color: 'indigo',
+              labels: ['Ý tưởng'],
+              priority: 'high',
+              reminder: null,
+              reminderNotified: false,
+              pinned: true,
+              archived: false,
+              trashed: false,
+              sketch: null,
+              order: 0,
+              createdAt: Date.now()
+            },
+            {
+              id: 'n_welcome_2',
+              title: 'Danh sách công việc hôm nay',
+              content: '',
+              isChecklist: true,
+              tasks: [
+                { id: 't_1', text: 'Ghi nhanh ý tưởng mới', done: true },
+                { id: 't_2', text: 'Thử tính năng vẽ phác thảo trong ghi chú', done: false },
+                { id: 't_3', text: 'Phân loại ghi chú theo nhãn & mức ưu tiên', done: false }
+              ],
+              color: 'emerald',
+              labels: ['Công việc'],
+              priority: 'medium',
+              reminder: null,
+              reminderNotified: false,
+              pinned: false,
+              archived: false,
+              trashed: false,
+              sketch: null,
+              order: 1,
+              createdAt: Date.now() - 1000
+            }
+          ];
+          saveNotes();
+        }
+      } catch (e) {
+        console.error('Lỗi tải dữ liệu:', e);
+      }
+    }
+
+    /* ==================== UTILITIES ==================== */
+    function autoResize(el) {
+      el.style.height = 'auto';
+      el.style.height = el.scrollHeight + 'px';
+    }
+
+    function showToast(msg) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'glass-panel px-4 py-2.5 rounded-xl border border-slate-300/40 dark:border-slate-600/50 text-xs font-medium shadow-xl flex items-center justify-between gap-3';
+      el.innerHTML = `<span>${escapeHtml(msg)}</span><button type="button" onclick="this.parentElement.remove()" class="text-amber-400 font-bold cursor-pointer">Đóng</button>`;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    /* ==================== INITIALIZATION ==================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      loadAppState();
+      updateHeaderIcons();
+
+      if (window.innerWidth <= 768) {
+        document.getElementById('sidebar').classList.add('collapsed');
+      }
+
+      const speedSlider = document.getElementById('bg-speed-slider');
+      const speedLabel = document.getElementById('bg-speed-label');
+      if (speedSlider) speedSlider.value = bgConfig.speed;
+      if (speedLabel) speedLabel.textContent = Number(bgConfig.speed).toFixed(1) + 'x';
+
+      initSketchPad();
+      renderSidebarLabels();
+      setActiveNav('notes');
+      startBgLoop();
+
+      window.addEventListener('mousemove', (e) => {
+        mousePos.x = e.clientX;
+        mousePos.y = e.clientY;
+      });
+
+      window.addEventListener('resize', () => {
+        if (bgConfig.mode !== 'off' && bgConfig.mode !== 'aurora') {
+          resizeBgCanvas();
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        const bgPanel = document.getElementById('bg-studio-panel');
+        if (bgPanel && !bgPanel.classList.contains('hidden')) {
+          bgPanel.classList.add('hidden');
+        }
+
+        if (
+          e.target === document.body ||
+          e.target.tagName === 'MAIN' ||
+          e.target.id === 'notes-workspace'
+        ) {
+          triggerBgBoost();
+        }
+      });
+
+      setInterval(() => {
+        const now = Date.now();
+        let changed = false;
+        notes.forEach(n => {
+          if (n.reminder && !n.reminderNotified && !n.trashed) {
+            const due = new Date(n.reminder).getTime();
+            if (!isNaN(due) && due <= now) {
+              n.reminderNotified = true;
+              changed = true;
+              showToast(`⏰ Lời nhắc: ${n.title || 'Ghi chú đến hạn'}`);
+            }
+          }
+        });
+        if (changed) saveNotes();
+      }, 15000);
+    });
+  </script>
+</body>
+</html>
